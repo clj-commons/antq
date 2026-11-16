@@ -2,13 +2,16 @@
   (:require
    [antq.constant.project-file :as const.project-file]
    [antq.dep.clojure :as dep.clj]
-   [antq.util.file :as u.file]
-   [babashka.fs :as fs]))
+   [antq.util.dep :as u.dep]
+   [antq.util.file :as u.file]))
+
+(defn discover-files
+  [options]
+  (u.dep/project-files options
+                       {:project-type :babashka
+                        :default-files [const.project-file/babashka]}))
 
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (let [file (fs/file dir const.project-file/babashka)]
-     (when (fs/exists? file)
-       (dep.clj/extract-deps (u.file/data-friendly-path file)
-                             (fs/slurp file))))))
+  [file]
+  (dep.clj/extract-deps (u.file/data-friendly-path file)
+                        (slurp file)))

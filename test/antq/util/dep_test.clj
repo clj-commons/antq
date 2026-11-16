@@ -5,6 +5,7 @@
    [antq.test-report]
    [antq.util.dep :as sut]
    [antq.util.maven :as u.mvn]
+   [babashka.fs :as fs]
    [clojure.test :as t]
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test]))
@@ -66,3 +67,44 @@
           {:repositories u.mvn/default-repos
            :snapshots? true})
          (sut/repository-opts (r/map->Dependency {:version "1.0.0-20240101.120000-1"})))))
+
+(t/deftest project-files-test
+  (t/is (match? (m/nested-equals [{:project-type :t1 :file (h/os-path "test/resources/dep/gradle_multi_module/gradle/libs.versions.toml")}
+                                  {:project-type :t1 :file (h/os-path "test/resources/dep/gradle_multi_module/lib/build.gradle.kts")}
+                                  {:project-type :t1 :file (h/os-path "test/resources/dep/gradle_multi_module/settings.gradle.kts")}
+                                  {:project-type :t1 :file (h/os-path "test/resources/dep/test_bb.edn")}])
+                (sut/project-files {:dirs ["missing-dir1"
+                                           "test/resources/dep"
+                                           "missing-dir2"
+                                           "test/resources/dep"]}
+                                   {:project-type :t1
+                                    :default-files ["missing1.edn"
+                                                    "test_bb.edn"
+                                                    "missing2.edn"
+                                                    {:root-dir "gradle_multi_module" :file-pat #".*\.(toml|kts)"}
+                                                    {:root-dir "missing/dir/here" :file-pat #".*\.(edn|gradle)"}]}))
+        "several discovered files")
+  (t/is (match? []
+                (sut/project-files {:dirs []}
+                                   {:project-type :t1 :default-files ["test_bb.edn"]}))
+        "no dirs means no discovered files")
+  (t/is (match? (m/nested-equals [{:project-type :t1 :file (h/os-path "test/resources/dep/test_bb.edn")}])
+                (sut/project-files {:dirs ["test/resources/dep"]}
+                                   {:project-type :t1 :default-files ["test_bb.edn"]}))
+        "one discovered file")
+  (t/is (match? []
+                (sut/project-files {:dirs ["test/resources/dep"]}
+                                   {:project-type :t1 :default-files ["nope_bb.edn"]}))
+        "no matches"))
+
+(t/deftest project-files-only-files-test
+  (let [test-dir "target/test/dep-test/project-files-excludes-dirs"
+        some-file (str (fs/file test-dir "." "some-file"))]
+    (fs/create-dirs (fs/file test-dir "test.edn"))
+    (spit some-file "boop")
+    (t/is (match? []
+                  (sut/project-files {:dirs [test-dir]}
+                                     {:project-type :t1 :default-files ["test.edn"]})))
+    (t/is (match? [{:project-type :t1 :file some-file}]
+                  (sut/project-files {:dirs [test-dir]}
+                                     {:project-type :t1 :default-files [{:root-dir "." :file-pat #".*"}]})))))

@@ -4,6 +4,7 @@
    [antq.constant.project-file :as const.project-file]
    [antq.record :as r]
    [antq.util.bb :refer [if-bb]]
+   [antq.util.dep :as u.dep]
    [antq.util.file :as u.file]
    [antq.util.maven :as u.mvn]
    [antq.util.xml :as u.xml]
@@ -60,10 +61,13 @@
        file-path
        (slurp file)))))
 
+(defn discover-files
+  [options]
+  (u.dep/project-files
+   options {:project-type :pom
+            :default-files [const.project-file/maven]}))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (let [file (fs/file dir const.project-file/maven)]
-     (when (fs/exists? file)
-       (extract-deps (u.file/data-friendly-path file)
-                     file)))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (fs/file file)))

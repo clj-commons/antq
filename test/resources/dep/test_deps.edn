@@ -19,6 +19,7 @@
 
         ;; local/root
         local-repo/local-repo {:local/root "./local"}
+        local-repo/self {:local/root "."}
 
         ;; metadata
         short-meta ^:foo/bar {:mvn/version "2.5.8"}

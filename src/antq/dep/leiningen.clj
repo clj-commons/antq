@@ -81,10 +81,14 @@
                                                  (into {} cross-project-repositories))
                             :exclude-versions (seq (exclude-version-range dep))})))))
 
+(defn discover-files
+  [options]
+  (u.dep/project-files
+   options
+   {:project-type :leiningen
+    :default-files [const.project-file/leiningen]}))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (let [file (fs/path dir const.project-file/leiningen)]
-     (when (fs/exists? file)
-       (extract-deps (u.file/data-friendly-path file)
-                     (fs/slurp file))))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (slurp file)))

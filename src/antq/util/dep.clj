@@ -3,6 +3,7 @@
    [antq.constant :as const]
    [antq.log :as log]
    [antq.util.async :as u.async]
+   [antq.util.file :as u.file]
    [antq.util.function :as u.fn]
    [antq.util.maven :as u.mvn]
    [antq.util.url :as u.url]
@@ -95,3 +96,40 @@
 
     :else
     []))
+
+(defn- matching-files
+  [d search-files]
+  (reduce (fn [acc n]
+            (let [{:keys [file-pat root-dir] :as f} n]
+              (if file-pat
+                (let [dir (fs/file d root-dir)]
+                  (if (fs/directory? dir)
+                    (into acc (->> (file-seq dir)
+                                   (filterv (fn [f]
+                                              (and (re-matches file-pat (fs/file-name f))
+                                                   (fs/regular-file? f))))))
+                    acc))
+                (let [f (fs/file d f)]
+                  (if (and (fs/exists? f) (fs/regular-file? f))
+                    (conj acc f)
+                    acc)))))
+          []
+          search-files))
+
+(defn project-files
+  "Returns vector of map of `:project-type` `:file` for files found
+   in `_opts` `dirs` for `_project-spec` `:project-type` with `:default-files`.
+
+  `default-files` is a vector that supports mixed entries:
+   - string - literal file match
+   - map of `:root-dir` `:file-pat` for more complex matches, `:file-pat` is a regular
+   expression that matches filenames under `:root-dir` tree"
+  [{:keys [dirs] :as _opts}
+   {:keys [project-type default-files] :as _project-spec}]
+  (->> (reduce (fn [acc d]
+                 (apply conj acc (matching-files d default-files)))
+               []
+               dirs)
+       u.file/distinct-files
+       (mapv (fn [f] {:project-type project-type :file (str f)}))
+       (sort-by :file)))

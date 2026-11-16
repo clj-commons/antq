@@ -56,6 +56,7 @@
    [antq.ver.git-tag-and-sha]
    [antq.ver.github-tag]
    [antq.ver.java]
+   [babashka.fs :as fs]
    [clojure.string :as str]
    [version-clj.core :as version])
   (:import
@@ -291,28 +292,103 @@
   [outdated-deps]
   (system-exit (exit-code outdated-deps)))
 
+(defn- discover-files
+  [{:keys [skip check-gradle check-clojure-tools] :as options}]
+  (let [skip (set skip)]
+    (reduce (fn [acc [project-type discover-fn]]
+              (cond
+                ;; `gradle` is a special case because it requires `check-gradle` and we want to
+                ;; log discovered projects unless gradle has been explicitly skipped
+                (and (= :gradle project-type) (not (:gradle skip)))
+                (let [items (discover-fn options)]
+                  (if check-gradle
+                    (apply conj acc items)
+                    (do (doseq [i items]
+                          (log/warn (format (str "Skipping Gradle project discovered via %s, use:\n"
+                                                 " --check-gradle to check it\n"
+                                                 " --skip=gradle to suppress this message")
+                                            (:file i))))
+                        acc)))
+
+                ;; `clojure-tool` is a special case because it requires `check-clojure-tools`
+                (or (project-type skip)
+                    (and (= :clojure-tool project-type) (not check-clojure-tools)))
+                acc
+
+                :else
+                (apply conj acc (discover-fn options))))
+            []
+            [[:boot dep.boot/discover-files]
+             [:circle-ci dep.circle-ci/discover-files]
+             [:clojure-cli dep.clj/discover-files]
+             [:github-action dep.gh-action/discover-files]
+             [:pom dep.pom/discover-files]
+             [:shadow-cljs dep.shadow/discover-files]
+             [:leiningen dep.lein/discover-files]
+             [:babashka dep.bb/discover-files]
+             [:gradle dep.gradle/discover-files]
+             [:clojure-tool dep.clj.tool/discover-files]])))
+
+(defn- index-by-unique-file
+  [files desc]
+  (->> files
+       (mapv #(assoc % :unique-file (fs/real-path (:file %))))
+       (group-by :unique-file)
+       (reduce-kv (fn [m k v]
+                    (when (> (count v) 1)
+                      ;; sanity check, this should not be the case, but throw now if it is
+                      (throw (ex-info
+                              (format "Unexpected: Duplicates for project file %s: %s"
+                                      desc
+                                      (->> v
+                                           (sort-by (juxt :file :project-type))
+                                           (mapv #(format "%s=%s" (:project-type %) (:file %)))
+                                           (str/join ", ")))
+                              {})))
+                    (assoc m k (-> v first (dissoc :unique-file))))
+                  (sorted-map))))
+
+(defn- add-user-files
+  [{user-files :files} discovered-files]
+  (let [discovered-files (index-by-unique-file discovered-files "discovered")
+        user-files (index-by-unique-file user-files "specified")]
+    (->> user-files
+         (reduce (fn [acc [user-unique-file {user-project-type :project-type user-file :file :as user-entry}]]
+                   (if-let [{discovered-project-type :project-type discovered-file :file}
+                            (get discovered-files user-unique-file)]
+                     (if (= discovered-project-type user-project-type)
+                       (do
+                         (log/warn (format "user specified file %s=%s already auto-discovered"
+                                           (name user-project-type) user-file))
+                         acc)
+                       (do
+                         (log/warn (format "user specified %s=%s overrides auto-discovered %s=%s"
+                                           (name user-project-type) user-file
+                                           (name discovered-project-type) discovered-file))
+                         (assoc acc user-unique-file user-entry)))
+                     (assoc acc user-unique-file user-entry)))
+                 discovered-files)
+         vals
+         (sort-by :file))))
+
 (defn ^:no-doc fetch-deps
   [options]
-  (let [skip (set (:skip options))]
-    (mapcat #(concat
-              (when-not (skip :boot) (dep.boot/load-deps %))
-              (when-not (skip :circle-ci) (dep.circle-ci/load-deps %))
-              (when-not (skip :clojure-cli) (dep.clj/load-deps %))
-              (when-not (skip :github-action) (dep.gh-action/load-deps %))
-              (when-not (skip :pom) (dep.pom/load-deps %))
-              (when-not (skip :shadow-cljs) (dep.shadow/load-deps %))
-              (when-not (skip :leiningen) (dep.lein/load-deps %))
-              (when-not (skip :babashka) (dep.bb/load-deps %))
-              (when-not (skip :gradle)
-                (if (:check-gradle options)
-                  (dep.gradle/load-deps %)
-                  (when-let [file (dep.gradle/discover-project %)]
-                    (log/warn (format (str "Skipping Gradle project discovered via %s, use:\n"
-                                           " --check-gradle to check it\n"
-                                           " --skip=gradle to suppress this message")
-                                      file)))))
-              (when (:check-clojure-tools options) (dep.clj.tool/load-deps)))
-            (distinct (:dirs options)))))
+  (->> (discover-files options)
+       (add-user-files options)
+       (reduce (fn [acc {:keys [project-type file]}]
+                 (let [deps (case project-type
+                              :boot (dep.boot/load-deps file)
+                              :circle-ci (dep.circle-ci/load-deps file)
+                              :clojure-cli (dep.clj/load-deps file)
+                              :github-action (dep.gh-action/load-deps file)
+                              :pom (dep.pom/load-deps file)
+                              :shadow-cljs (dep.shadow/load-deps file)
+                              :leiningen (dep.lein/load-deps file)
+                              :babashka (dep.bb/load-deps file)
+                              :gradle (dep.gradle/load-deps file)
+                              :clojure-tool (dep.clj.tool/load-deps file))]
+                   (into acc deps)))
+               [])))
 
 (defn ^:no-doc mark-only-newest-version-flag
   [deps]
@@ -379,8 +455,11 @@
       (do
         (u.maven/initialize-proxy-setting!)
         (let [opts (cond-> opts
+                     ;; cli allows dupe :dirs for historical compatibility, we dedupe here and expand home
                      :always (update :dirs #(mapv u.file/tilde->home %))
                      :always (update :dirs u.file/distinct-files)
+                     ;; cli has already erred on dupes for :files, we just need to expand home
+                     :always (update :files #(mapv (fn [f] (update f :file u.file/tilde->home)) %))
                      ;; Force "format" reporter when :error-format is specified
                      (some? (:error-format opts)) (assoc :reporter "format"))
               deps (fetch-deps opts)]

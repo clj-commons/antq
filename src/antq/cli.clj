@@ -15,15 +15,23 @@
    "json"
    "edn"])
 
-(def ^:private valid-skip
+(def ^:private valid-project-type
   ["babashka"
    "boot"
    "circle-ci"
    "clojure-cli"
+   "clojure-tools"
    "github-action"
+   "gradle"
    "leiningen"
    "pom"
    "shadow-cljs"])
+
+(def ^:private valid-for-skip
+  (into [] (remove #{"clojure-tools"} valid-project-type)))
+
+(def ^:private project-type-valid-for-file
+  (into [] (remove #{"gradle" "clojure-tools"} valid-project-type)))
 
 (declare styled-long-opt)
 
@@ -62,6 +70,40 @@
 
 (def ^:private path-multi-value-tip #(multi-value-tip %1 %2 :path))
 
+(defn- compound-value-coercer
+  [first-key second-key]
+  (fn [s]
+    (zipmap [first-key second-key]
+            (str/split s #"=" 2))))
+
+(defn- compound-value-validator
+  [checks]
+  {:pred (fn [value]
+           (every? #(not (% value)) checks))
+   :ex-msg (fn [{:keys [flag value]}]
+             (when-let [fail-msg (some #(% value) checks)]
+               (format "Invalid value for %s %s" flag fail-msg)))})
+
+(defn- enum-check
+  [field-name valid-vals value]
+  (when-not ((set valid-vals) value)
+    (str field-name ": " value ". Expected one of: " (str/join ", " valid-vals))))
+
+(defn- field-must-be-specified-check
+  [field-name value]
+  (when (str/blank? value)
+    (str field-name ": must be specified")))
+
+(defn- file-exists-check
+  [field-name value]
+  (when (not (fs/exists? (u.file/tilde->home value)))
+    (str field-name ": file not found: " value)))
+
+(defn- is-file-check
+  [field-name value]
+  (when (not (fs/regular-file? (u.file/tilde->home value)))
+    (str field-name ": must be a file: " value)))
+
 (def ^:private cli-options
   {:exclude
    {:ref "<artifact-name[@version]>"
@@ -76,10 +118,10 @@
     :extra-desc (multi-value-tip "--focus" ["art1" "art2"])}
 
    :skip
-   {:ref "<project type>"
+   {:ref "<project-type>"
     :collect multi-value
-    :enum valid-skip
-    :desc (str "One of: " (str/join "|" valid-skip))
+    :enum valid-for-skip
+    :desc (str "One of: " (str/join "|" valid-for-skip))
     :extra-desc (multi-value-tip "--skip" ["pom" "leiningen"])}
 
    :error-format
@@ -112,6 +154,19 @@
    :exclude-cwd
    {:coerce boolean
     :desc "Don't automatically include ./ in project search path"}
+
+   :file
+   {:coerce [(compound-value-coercer :project-type :file)]
+    :ref "<project-type>=<file>"
+    :desc (str "Analyze a specific <file> of <project-type>\n"
+               "<project-type> one of: " (str/join "|" project-type-valid-for-file))
+    :extra-desc {:clojure-tool "for multiple use a vector, ex: '[\"clojure-cli=foo.edn\" \"pom=foo.xml\"]'"
+                 :cli "for multiple, repeat arg, ex: --file=clojure-cli=foo.edn --file=pom=foo.xml"}
+    :validate (compound-value-validator
+               [#(enum-check "<project-type>" project-type-valid-for-file (:project-type %))
+                #(field-must-be-specified-check "<file>" (:file %))
+                #(file-exists-check "<file>" (:file %))
+                #(is-file-check "<file>" (:file %))])}
 
    :upgrade
    {:coerce boolean
@@ -249,6 +304,7 @@
                               ((-> cli-options deprecated-opt :deprecated-fn) opts))}))
             [:no-diff])))
 
+
 (defn- opts->args
   [m]
   (->> m
@@ -258,6 +314,20 @@
                    (conj acc k v)))
                [])
        (mapv #(if-not (string? %) (pr-str %) %))))
+
+(defn- post-validation-errors
+  [{:keys [file] :as opts}]
+  (loop [user-files file
+         unique-files {}]
+    (when-let [uf (first user-files)]
+      (let [unique (-> uf :file u.file/tilde->home fs/real-path)]
+        (if-let [dupe (get unique-files unique)]
+          [{:msg (format "%s values must be unique, dupe found: %s"
+                         (styled-long-opt :file opts)
+                         (str/join " & " (distinct [(format "%s=%s" (:project-type dupe) (:file dupe))
+                                                    (format "%s=%s" (:project-type uf) (:file uf))])))}]
+          (recur (rest user-files)
+                 (assoc unique-files unique uf)))))))
 
 (defn- antq-short-version
   []
@@ -287,8 +357,10 @@
        "\n"
        (format-opts {:spec cli-options :opts opts
                      ;; match order from README, exclude deprecated and undocumented options
-                     :order [:upgrade :force :exclude :directory :exclude-cwd :focus
-                             :skip :error-format :reporter :no-progress :no-color :download :ignore-locals
+                     :order [:upgrade :force :exclude
+                             :directory :exclude-cwd :file
+                             :focus :skip
+                             :error-format :reporter :no-progress :no-color :download :ignore-locals
                              :check-clojure-tools :check-gradle :no-changes :changes-in-table :transitive
                              :cooldown :verbose :version :help]})))
 
@@ -333,8 +405,10 @@
                                                         (swap! errors conj error))
                                             :restrict true
                                             :restrict-args true})
+            errors (or (seq @errors)
+                       (apply conj @errors (post-validation-errors opts)))
             ;; sometimes short plurals are more natural, let's go with that internally
-            opts (cset/rename-keys opts {:directory :dirs})
+            opts (cset/rename-keys opts {:file :files :directory :dirs})
             opts (cond-> opts
                    ;; escape special chars for error format
                    (:error-format opts)
@@ -352,9 +426,12 @@
                    (:skip opts)
                    (update :skip (fn [skips]
                                    ;; a set is more natural for internal usage
-                                   (into #{} (mapv keyword skips)))))
+                                   (into #{} (mapv keyword skips))))
+                   (:files opts)
+                   (update :files (fn [fs]
+                                    (mapv #(update % :project-type keyword) fs))))
             ;; for now, sort by msg, I'd rather sort by user entry order, but that's a nitpick
-            errors (sort-by :msg @errors)
+            errors (sort-by :msg errors)
             warnings (sort-by :msg (deprecation-warnings opts))]
         (cond-> {}
           (seq warnings)

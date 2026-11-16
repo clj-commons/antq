@@ -3,9 +3,9 @@
    [antq.constant.project-file :as const.project-file]
    [antq.dep.clojure :as sut]
    [antq.record :as r]
+   [antq.test-helper :as h]
    [antq.test-report]
    [babashka.fs :as fs]
-   [clojure.java.io :as io]
    [clojure.test :as t]
    [clojure.tools.deps.edn :as deps-edn]
    [matcher-combinators.matchers :as m]
@@ -13,20 +13,20 @@
 
 (def ^:private file-path
   ;; "path/to/deps.edn"
-  (str (fs/absolutize (fs/file (io/resource "dep/test_deps.edn")))))
+  "test/resources/dep/test_deps.edn")
 
 (defn- java-dependency
   [m]
   (r/map->Dependency (merge {:project :clojure
                              :type :java
-                             :file file-path
+                             :file (h/os-path file-path)
                              :repositories {"antq-test" {:url "s3://antq-repo/"}}}
                             m)))
 (defn- git-sha-dependency
   [m]
   (r/map->Dependency (merge {:project :clojure
                              :type :git-sha
-                             :file file-path
+                             :file (h/os-path file-path)
                              :repositories {"antq-test" {:url "s3://antq-repo/"}}}
                             m)))
 
@@ -34,15 +34,35 @@
   [m]
   (r/map->Dependency (merge {:project :clojure
                              :type :git-tag-and-sha
-                             :file file-path
+                             :file (h/os-path file-path)
                              :repositories {"antq-test" {:url "s3://antq-repo/"}}}
                             m)))
 
-(t/deftest extract-deps-test
+(t/deftest discover-files-test
   (with-redefs [const.project-file/clojure-cli "test_deps.edn"]
-    (let [deps (sut/extract-deps
-                file-path
-                (slurp file-path))]
+    (t/is (match? (m/nested-equals [{:project-type :clojure-cli
+                                     :file (h/os-path file-path)}])
+                  (sut/discover-files {:dirs ["test/resources/dep"]})))))
+
+(t/deftest load-deps-test
+  (with-redefs [const.project-file/clojure-cli "test_deps.edn"] ; redef only for referenced :local/root deps
+    (let [test-dir "test/resources/dep"
+          deps (sut/load-deps (str (fs/file test-dir "test_deps.edn")))
+          visited-files (-> deps meta :_antq/visited-files)]
+      (t/is (match? (m/nested-equals
+                     (reduce-kv
+                      (fn [m k v]
+                        (assoc m (if (fs/absolute? k)
+                                   (fs/path k)
+                                   (-> (fs/path test-dir k) fs/canonicalize))
+                               v))
+                      {}
+                      {"test_deps.edn" 2 ; 2nd visit is from self
+                       "/path/to/non-existing-local/repo/test_deps.edn" 1 ; visited but does not exist
+                       "local/test_deps.edn" 2 ; 2nd visit is from nested
+                       "local/nested/test_deps.edn" 1}))
+                    visited-files)
+            "internal metadata tracks expected visited files")
       (t/is (sequential? deps))
       (t/is (every? #(instance? antq.record.Dependency %) deps))
       (t/is (match?
@@ -72,10 +92,10 @@
                (java-dependency {:name "foo/core" :version "1.1.0"})
                (java-dependency {:name "full-meta/full-meta" :version "2.6.9"})
                (java-dependency {:name "local/core" :version "9.9.9"
-                                 :file (str (fs/absolutize (fs/file (io/resource "dep/local/test_deps.edn"))))
+                                 :file (h/os-path "test/resources/dep/local/test_deps.edn")
                                  :repositories nil})
                (java-dependency {:name "local/nested-core" :version "8.8.8"
-                                 :file (str (fs/absolutize (fs/file (io/resource "dep/local/nested/test_deps.edn"))))
+                                 :file (h/os-path "test/resources/dep/local/nested/test_deps.edn")
                                  :repositories nil})
                (java-dependency {:name "meta/range-ignore1" :version "4.6.9"
                                  :exclude-versions ["5.x"]})
@@ -88,32 +108,24 @@
              (sort-by (juxt :type :name :version) deps))))))
 
 (t/deftest extract-deps-cross-project-configuration-test
-  (let [cross-project-path (fs/absolutize
-                            (fs/file
-                             (fs/parent (fs/file (io/resource "dep/test_deps.edn")))
-                             "cross-project"
-                             "test_deps.edn"))
+  (let [test-dir "target/test/cross-project"
+        deps-edn-file (str (fs/file test-dir "deps.edn"))
+        cross-project-path (fs/file (fs/absolutize "test/resources/dep/cross-project/test_deps.edn"))
         content (pr-str '{:deps {foo/bar {:mvn/version "0.0.1"}}})]
+    (fs/delete-tree test-dir)
+    (fs/create-dirs test-dir)
+    (fs/spit deps-edn-file content)
     (with-redefs [deps-edn/user-deps-path (constantly cross-project-path)]
       (t/is (match?
              (m/nested-equals
               [(java-dependency
                 {:name "foo/bar"
                  :version "0.0.1"
-                 :file "dummy"
+                 :file (h/os-path deps-edn-file)
                  :repositories {"cross-project" {:url "https://cross-project.example.com"}}})])
-             (sut/extract-deps "dummy" content))))))
+             (sut/load-deps deps-edn-file))))))
 
-(t/deftest extract-deps-unexpected-test
+(t/deftest extract-deps-invalid-file-syntax-test
   (t/is (empty? (sut/extract-deps file-path "[:deps \"foo\"]")))
   (t/is (empty? (sut/extract-deps file-path "{:deps \"foo\"}")))
   (t/is (empty? (sut/extract-deps file-path "{:deps {foo/core \"bar\"}}"))))
-
-(t/deftest load-deps-test
-  (with-redefs [const.project-file/clojure-cli "test_deps.edn"]
-    (let [deps (sut/load-deps "test/resources/dep")]
-      (t/is (seq deps))
-      (t/is (every? #(contains? #{:java :git-sha :git-tag-and-sha} (:type %)) deps))))
-
-  (with-redefs [const.project-file/clojure-cli "non_existing_file.edn"]
-    (t/is (nil? (sut/load-deps "test/resources/dep")))))

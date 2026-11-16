@@ -26,12 +26,10 @@
     (let [from-deps (->> dummy-dep
                          :file
                          (slurp)
-                         (dep.clj.tool/extract-deps "")
-                         (vector))
+                         (dep.clj.tool/extract-deps ""))
           to-deps (->> dummy-dep
                        (upgrade/upgrader)
-                       (dep.clj.tool/extract-deps "")
-                       (vector))]
+                       (dep.clj.tool/extract-deps ""))]
       (t/is (match?
              (m/nested-equals
               #{{:name "com.github.liquidz/antq"

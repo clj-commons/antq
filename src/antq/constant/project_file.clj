@@ -2,6 +2,7 @@
 
 (def babashka "bb.edn")
 (def boot "build.boot")
+(def circle-ci ".circleci/config.yml")
 (def clojure-cli "deps.edn")
 (def gradle "build.gradle")
 (def leiningen "project.clj")
