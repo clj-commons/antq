@@ -342,7 +342,7 @@
                                       desc
                                       (->> v
                                            (sort-by (juxt :file :project-type))
-                                           (mapv #(format "%s=%s" (:project-type %) (:file %)))
+                                           (mapv #(format "%s=%s" (-> % :project-type name) (:file %)))
                                            (str/join ", ")))
                               {})))
                     (assoc m k (-> v first (dissoc :unique-file))))

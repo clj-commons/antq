@@ -482,7 +482,7 @@
                                                :file (str (fs/file project-dir "deps.edn"))}]})))
             "file overlaps with discovered file of same project type")
       (t/is (thrown-with-msg? clojure.lang.ExceptionInfo
-                              #"Unexpected: Duplicates for project file specified: :clojure-cli=./target/test/fetch-deps-test/deps.edn, :babashka=target/test/fetch-deps-test/deps.edn, :clojure-cli=target/test/fetch-deps-test/deps.edn"
+                              #"Unexpected: Duplicates for project file specified: clojure-cli=./target/test/fetch-deps-test/deps.edn, babashka=target/test/fetch-deps-test/deps.edn, clojure-cli=target/test/fetch-deps-test/deps.edn"
               ;; these should have been rejected at CLI interface
               (sut/fetch-deps {:files [{:project-type :clojure-cli :file "target/test/fetch-deps-test/deps.edn"}
                                        {:project-type :clojure-cli :file "./target/test/fetch-deps-test/deps.edn"}
