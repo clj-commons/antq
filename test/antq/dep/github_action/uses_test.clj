@@ -2,19 +2,15 @@
   (:require
    [antq.constant.github-action :as const.gh-action]
    [antq.dep.github-action.uses :as sut]
-   [antq.record :as r]
+   [antq.test-helper :as h]
    [antq.test-report]
    [clojure.test :as t]
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test]))
 
-(defn- git-tag-dependency
-  [m]
-  (r/map->Dependency (assoc m :type :github-tag)))
-
-(defn- git-sha-dependency
-  [m]
-  (r/map->Dependency (assoc m :type :git-sha)))
+(def ^:private git-tag-dep (h/dep-fn {:type :github-tag}))
+(def ^:private git-sha-dep (h/dep-fn {:type :git-sha}))
+(def ^:private git-tag-and-sha-dep (h/dep-fn {:type :git-tag-and-sha}))
 
 (t/deftest detect-invalid-test
   (t/is (nil? (sut/detect nil)))
@@ -24,36 +20,36 @@
 (t/deftest detect-github-tag-test
   (t/is (match?
          (m/nested-equals
-          [(git-tag-dependency {:name "foo/bar" :version "v1.0.0"
-                                :extra {const.gh-action/type-key "uses"}})])
+          [(git-tag-dep {:name "foo/bar" :version "v1.0.0"
+                         :extra {const.gh-action/type-key "uses"}})])
          (sut/detect [:uses "foo/bar@v1.0.0"])))
   (t/is (match?
          (m/nested-equals
-          [(git-tag-dependency {:name "bar/baz" :version "master"
-                                :extra {const.gh-action/type-key "uses"}})])
+          [(git-tag-dep {:name "bar/baz" :version "master"
+                         :extra {const.gh-action/type-key "uses"}})])
          (sut/detect [:uses "bar/baz@master"]))))
 
 (t/deftest detect-git-sha-test
   (t/is (match?
          (m/nested-equals
-          [(git-sha-dependency {:name "git/sha"
-                                :version "8be09192b01d78912b03852f5d6141e8c48f4179"
-                                :extra {:url "https://github.com/git/sha.git"
-                                        const.gh-action/type-key "uses"}})])
+          [(git-sha-dep {:name "git/sha"
+                         :version "8be09192b01d78912b03852f5d6141e8c48f4179"
+                         :extra {:url "https://github.com/git/sha.git"
+                                 const.gh-action/type-key "uses"}})])
          (sut/detect [:uses "git/sha@8be09192b01d78912b03852f5d6141e8c48f4179"])))
   (t/is (match?
          (m/nested-equals
-          [(git-sha-dependency {:name "git/sha-short"
-                                :version "8be0919"
-                                :extra {:url "https://github.com/git/sha-short.git"
-                                        const.gh-action/type-key "uses"}})])
+          [(git-sha-dep {:name "git/sha-short"
+                         :version "8be0919"
+                         :extra {:url "https://github.com/git/sha-short.git"
+                                 const.gh-action/type-key "uses"}})])
          (sut/detect [:uses "git/sha-short@8be0919"])))
   (t/is (match?
          (m/nested-equals
-          [(git-sha-dependency {:name "git/sha/sub-action"
-                                :version "8be09192b01d78912b03852f5d6141e8c48f4179"
-                                :extra {:url "https://github.com/git/sha.git"
-                                        const.gh-action/type-key "uses"}})])
+          [(git-sha-dep {:name "git/sha/sub-action"
+                         :version "8be09192b01d78912b03852f5d6141e8c48f4179"
+                         :extra {:url "https://github.com/git/sha.git"
+                                 const.gh-action/type-key "uses"}})])
          (sut/detect [:uses "git/sha/sub-action@8be09192b01d78912b03852f5d6141e8c48f4179"]))))
 
 (t/deftest with-version-comment-test
@@ -62,12 +58,11 @@
     (t/testing "a version comment pins the action to that release"
       (t/is (match?
              (m/nested-equals
-              (r/map->Dependency {:type :git-tag-and-sha
-                                  :name "git/sha"
-                                  :version "v1.2.3"
-                                  :extra {:url "https://github.com/git/sha.git"
-                                          :sha sha
-                                          const.gh-action/type-key "uses"}}))
+              (git-tag-and-sha-dep {:name "git/sha"
+                                    :version "v1.2.3"
+                                    :extra {:url "https://github.com/git/sha.git"
+                                            :sha sha
+                                            const.gh-action/type-key "uses"}}))
              (sut/with-version-comment dep (str "  - uses: git/sha@" sha " # v1.2.3\n"))))
       (t/is (= "1.2"
                (:version (sut/with-version-comment dep (str "  uses: git/sha@" sha "  #1.2")))))

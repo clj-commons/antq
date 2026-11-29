@@ -8,6 +8,7 @@
    [babashka.fs :as fs]
    [clojure.string :as str]
    [lambdaisland.deep-diff2 :as ddiff]
+   [meta-merge.core :as mm]
    [org.httpkit.server :as http-server])
   (:import
    java.io.File
@@ -173,3 +174,16 @@
   `(let [orig-getenv# u.env/getenv]
      (with-redefs [u.env/getenv (fn [var#] (get ~env-map var# (orig-getenv# var#)))]
        ~@body)))
+
+(defn dep-fn
+  "Create fn to create an expected dependency that supports meta-merge ^:replace, etc"
+  [base-m]
+  (fn [& ms]
+    (let [m (apply mm/meta-merge base-m ms)]
+      (cond-> m
+        (and (:file m) (string? (:file m))) (update :file os-path)
+        :always r/map->Dependency))))
+
+(defn dep?
+  [x]
+  (instance? antq.record.Dependency x))

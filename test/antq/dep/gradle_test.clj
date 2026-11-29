@@ -1,7 +1,6 @@
 (ns antq.dep.gradle-test
   (:require
    [antq.dep.gradle :as sut]
-   [antq.record :as r]
    [antq.test-helper :as h]
    [antq.test-report]
    [antq.util.os :as os]
@@ -15,20 +14,23 @@
   {"MavenRepo" {:url "https://repo.maven.apache.org/maven2/"}
    "clojars" {:url "https://repo.clojars.org"}})
 
-(defn- java-dependency
-  [m]
-  (r/map->Dependency (merge {:project :gradle
-                             :type :java
-                             :file :overridden-in-tests
-                             :repositories expected-repos}
-                            m)))
+(def ^:private java-dep
+  (h/dep-fn {:project :gradle
+             :type :java
+             :file :overridden-in-tests
+             :repositories expected-repos}))
+
+(def ^:private gradle-dep
+  (h/dep-fn {:project :gradle
+             :type :java
+             :file :overridden-in-tests}))
 
 (defn ^:private defined-deps
   [m]
-  (mapv #(merge % m)
-        [(java-dependency {:name "org.ajoberstar/jovial" :version "0.3.0"})
-         (java-dependency {:name "org.clojure/tools.namespace" :version "1.0.0"})
-         (java-dependency {:name "org.clojure/clojure" :version "1.10.0"})]))
+  (mapv #(java-dep (merge % m))
+        [{:name "org.ajoberstar/jovial" :version "0.3.0"}
+         {:name "org.clojure/tools.namespace" :version "1.0.0"}
+         {:name "org.clojure/clojure" :version "1.10.0"}]))
 
 (defn- tdir
   [test-name]
@@ -45,13 +47,12 @@
                 (sut/discover-files {:dirs ["test/resources/dep"
                                             "test/resources/dep/gradle_multi_module"]}))))
 
-
 (t/deftest ^:gradle load-deps-test
   (let [test-dir (tdir "load-deps-test")
         file (str (fs/path test-dir "build.gradle"))
         _ (h/setup-deps-scenario test-dir [["build.gradle"]])
         deps (sut/load-deps file)
-        defined-deps (set (defined-deps {:file (h/os-path file)}))
+        defined-deps (set (defined-deps {:file file}))
         actual-deps (set deps)]
     (t/is (match? (m/equals defined-deps) actual-deps))))
 
@@ -59,12 +60,13 @@
   (let [test-dir (tdir "load-deps-without-repository-task-test")
         file (str (fs/path test-dir "no_repo_gradle" "build.gradle"))
         _ (h/setup-deps-scenario test-dir [["no_repo_gradle"]])
-        deps (sut/load-deps file)
-        actual-deps (set deps)]
+        deps (sut/load-deps file)]
     (t/testing "the repositories are found without the antq_list_repositories task"
-      (t/is (every? #(contains? actual-deps %) (defined-deps {:file (h/os-path file)}))))
+      (t/is (match? (m/embeds (defined-deps {:file file}))
+                    deps)))
     (t/testing "the dependency that the clojurephant plugin declares is listed too"
-      (t/is (contains? actual-deps (java-dependency {:name "nrepl/nrepl" :version "0.9.0" :file (h/os-path file)}))))))
+      (t/is (match? (m/embeds [(java-dep {:name "nrepl/nrepl" :version "0.9.0" :file file})])
+                    deps)))))
 
 ;; The fixture's comments say which dependencies are listed and which are not
 (t/deftest ^:gradle load-deps-multi-module-test
@@ -73,24 +75,18 @@
         root-dir (str (fs/path test-dir "gradle_multi_module"))
         p #(str (apply fs/path root-dir %&))
         settings-file (p "settings.gradle.kts")
-        clojars {"clojars" {:url "https://repo.clojars.org"}}
-        dep (fn [file dep-name version]
-              (r/map->Dependency {:project :gradle
-                                  :type :java
-                                  :file (h/os-path file)
-                                  :name dep-name
-                                  :version version
-                                  :repositories clojars}))
-        app-repos (assoc clojars "app-repo" {:url "https://example.com/maven/"})
-        app-deps [(assoc (dep (p "app" "build.gradle") "org.clojure/tools.namespace" "1.0.0") :repositories app-repos)
-                  (assoc (dep (p "app" "build.gradle") "org.clojure/data.json" "2.4.0") :repositories app-repos)]]
+        base-repos {:repositories {"clojars" {:url "https://repo.clojars.org"}}}
+        app-repos (assoc-in base-repos [:repositories "app-repo"] {:url "https://example.com/maven/"})
+        app-deps [(gradle-dep app-repos {:file (p "app" "build.gradle") :name "org.clojure/tools.namespace" :version "1.0.0"})
+                  (gradle-dep app-repos {:file (p "app" "build.gradle") :name "org.clojure/data.json" :version "2.4.0"})]]
     (t/testing "all projects of the build, each dependency with its own project's file and repositories"
       (t/is (match? (m/nested-equals
-                     (set (concat [(dep (p "lib" "build.gradle.kts") "org.clojure/clojure" "1.10.0")
-                                   (dep (p "lib" "build.gradle.kts") "com.fasterxml.jackson/jackson-bom" "2.12.0")
-                                   (dep (p "groovy-lib" "build.gradle") "org.apache.groovy/groovy" "4.0.0")
-                                   (dep (p "scala-lib" "build.gradle") "org.scala-lang/scala3-library_3" "3.3.0")]
-                                  app-deps)))
+                     (set (into
+                           [(gradle-dep base-repos {:file (p "lib" "build.gradle.kts") :name "org.clojure/clojure" :version "1.10.0"})
+                            (gradle-dep base-repos {:file (p "lib" "build.gradle.kts") :name "com.fasterxml.jackson/jackson-bom" :version "2.12.0"})
+                            (gradle-dep base-repos {:file (p "groovy-lib" "build.gradle") :name "org.apache.groovy/groovy" :version "4.0.0"})
+                            (gradle-dep base-repos {:file (p "scala-lib" "build.gradle") :name "org.scala-lang/scala3-library_3" :version "3.3.0"})]
+                           app-deps)))
                     (set (sut/load-deps settings-file)))))
     (t/testing "a subproject"
       (t/is (match? (m/nested-equals
@@ -118,12 +114,10 @@
         (let [file (str (fs/path test-dir "gradle_wrapper" path))]
           (t/is (match?
                  (m/nested-equals
-                  [(r/map->Dependency {:project :gradle
-                                       :type :java
-                                       :file (h/os-path file)
-                                       :name "org.example/from-wrapper"
-                                       :version "1.0.0"
-                                       :repositories {"wrapper-repo" {:url "https://example.com/maven/"}}})])
+                  [(gradle-dep {:file file
+                                :name "org.example/from-wrapper"
+                                :version "1.0.0"
+                                :repositories {"wrapper-repo" {:url "https://example.com/maven/"}}})])
                  (sut/load-deps file))
                 (str "path: " path)))))))
 
@@ -155,23 +149,18 @@
 (t/deftest ^:gradle load-deps-gradle-output-test
   (let [test-dir (tdir "load-deps-gradle-output-test")
         _ (h/setup-deps-scenario test-dir [["gradle_output"]])
-        build-gradle (str (fs/path test-dir "gradle_output" "build.gradle"))
-        dep (fn [file dep-name version repos]
-              (r/map->Dependency {:project :gradle
-                                  :type :java
-                                  :file (h/os-path file)
-                                  :name dep-name
-                                  :version version
-                                  :repositories repos}))]
+        build-gradle (str (fs/path test-dir "gradle_output" "build.gradle"))]
     (t/testing "lines that the build prints itself are ignored, a dependency declared twice is listed once"
       (t/is (match?
              (m/nested-equals
-              [(dep build-gradle "org.example/root" "1.0.0"
-                    {"settings-repo" {:url "https://settings.example.com/maven/"}
-                     "root-repo" {:url "https://example.com/maven;jsessionid=1"}})
+              [(gradle-dep {:file build-gradle
+                            :name "org.example/root" :version "1.0.0"
+                            :repositories {"settings-repo" {:url "https://settings.example.com/maven/"}
+                                           "root-repo" {:url "https://example.com/maven;jsessionid=1"}}})
                ;; a project's own repository replaces a settings repository with the same name
-               (dep (str (fs/path test-dir "gradle_output" "tools" "cli" "build.gradle")) "org.example/cli" "2.0.0"
-                    {"settings-repo" {:url "https://override.example.com/maven/"}})])
+               (gradle-dep {:file (str (fs/path test-dir "gradle_output" "tools" "cli" "build.gradle"))
+                            :name "org.example/cli" :version "2.0.0"
+                            :repositories {"settings-repo" {:url "https://override.example.com/maven/"}}})])
              (sut/load-deps (fs/path test-dir "gradle_output" "build.gradle")))))))
 
 (t/deftest ^:gradle load-deps-without-init-script-output-test
