@@ -69,7 +69,8 @@ Artifacts in an s3 repository are no longer skipped, and a POM that is not cache
 ** Add  `lint-eastwood` babashka task
 ** Add `eastwood` job to CI
 * https://github.com/clj-commons/antq/issues/276[#276],
-https://github.com/clj-commons/antq/issues/416[#416]: Docs and docstrings reviewed, includes:
+https://github.com/clj-commons/antq/issues/416[#416],
+https://github.com/clj-commons/antq/issues/108[#108]: Docs and docstrings reviewed, includes:
 (https://github.com/lread[@lread])
 ** Verifying for https://cljdoc.org/d/antq/antq[cljdoc.org]
 ** Defining the public API, which is currently limited to the `antq.api` namespace and `-M`/`-X`/`-T` cli entrypoints.

@@ -4,7 +4,8 @@
 :slf4j-version: 2.0.20
 
 `antq` uses Clojure's tools.deps library, which uses Maven libraries that sometimes log.
-It is not ``antq``'s place to specify a logger, so, depending on your your project, you may see the following messages when `antq` is run:
+It is not ``antq``'s place to specify a logger.
+You may see the following (or similar) messages when `antq` is run:
 
 [source,text]
 ----
@@ -13,15 +14,22 @@ SLF4J: Defaulting to no-operation (NOP) logger implementation
 SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
 ----
 
-You can avoid these messages by specifying a logger.
+You can avoid these warning messages by specifying a logger.
 
-Add the NOP logger to suppress all logging output:
+== Babashka bbin Usage
+When running `antq` via link:/README.adoc#usage-bbin[bbin], there's nothing you need to do.
+A logger is already specified by babashka.
+Install and use.
+You won't see the above logger warnings.
+
+== Clojure CLI Usage
+When running `antq` via link:/README.adoc#usage-clojure-cli[Clojure CLI (deps.edn)], you can specify the NOP (No-Operation) logger to suppress all logging output:
 [source,clojure,subs="attributes+"]
 ----
 org.slf4j/slf4j-nop {:mvn/version "{slf4j-version}"}
 ----
 
-Or add the simple logger that will log to stdout:
+Or, add the simple logger that will log to stdout:
 [source,clojure,subs="attributes+"]
 ----
 org.slf4j/slf4j-simple {:mvn/version "{slf4j-version}"}
@@ -29,7 +37,7 @@ org.slf4j/slf4j-simple {:mvn/version "{slf4j-version}"}
 
 TIP: Replace SLF4J version `{slf4j-version}` with the latest released version.
 
-This logger dependency should be added in the context which `antq` runs, for example, for link:../README.adoc#usage-clojure-cli[`deps.edn`] this would look like:
+This logger dependency should be added in the context in which `antq` runs; for example, in a link:../README.adoc#usage-clojure-cli[`deps.edn`], this would look like:
 
 [source,clojure,subs="attributes+"]
 ----
@@ -39,4 +47,22 @@ This logger dependency should be added in the context which `antq` runs, for exa
                     com.github.liquidz/antq {:mvn/version "{lib-version}"}}
              :main-opts ["-m" "antq.core"]}}
 }
+----
+
+== Clojure CLI Tool Usage
+When running `antq` as a link:/README.adoc#usage-clojure-tool[Clojure CLI Tool], you can:
+
+1. Create an alias in your `~/.clojure/deps.edn` (or equivalent):
++
+[source,clojure,subs="attributes+"]
+----
+  :slf4j-nop {:extra-deps {org.slf4j/slf4j-nop {:mvn/version "{slf4j-version}"}}}
+----
++
+TIP: Replace SLF4J version `{slf4j-version}` with the latest released version.
+2. Then invoke like so:
++
+[source,shell]
+----
+clojure -A:slf4j-nop -Tantq outdated
 ----
