@@ -5,7 +5,6 @@
    [antq.record :as r]
    [antq.util.dep :as u.dep]
    [antq.util.file :as u.file]
-   [babashka.fs :as fs]
    [clojure.walk :as walk]))
 
 (defn- exclude?
@@ -59,10 +58,13 @@
                             :repositories repositories
                             :exclude-versions (seq (exclude-version-range dep))})))))
 
+(defn discover-files
+  [options]
+  (u.dep/project-files
+   options {:project-type :boot
+            :default-files [const.project-file/boot]}))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (let [file (fs/file dir const.project-file/boot)]
-     (when (fs/exists? file)
-       (extract-deps (u.file/data-friendly-path file)
-                     (fs/slurp file))))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (slurp file)))

@@ -61,10 +61,14 @@
                           :version version
                           :exclude-versions (seq (exclude-version-range dep))}))))
 
+(defn discover-files
+  [options]
+  (u.dep/project-files
+   options
+   {:project-type :shadow-cljs
+    :default-files [const.project-file/shadow-cljs]}))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (let [file (fs/file dir const.project-file/shadow-cljs)]
-     (when (fs/exists? file)
-       (extract-deps (u.file/data-friendly-path file)
-                     (fs/slurp file))))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (fs/slurp file)))

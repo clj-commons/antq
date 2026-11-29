@@ -4,8 +4,8 @@
    [antq.dep.github-action.matrix :as d.gha.matrix]
    [antq.dep.github-action.third-party :as d.gha.third-party]
    [antq.dep.github-action.uses :as d.gha.uses]
+   [antq.util.dep :as u.dep]
    [antq.util.file :as u.file]
-   [babashka.fs :as fs]
    [clj-yaml.core :as yaml]
    [clojure.walk :as walk]))
 
@@ -54,32 +54,14 @@
     (map #(complete-dep % file-path file-content-str)
          @deps)))
 
-(defn- load-workflow-deps
-  [dir]
-  (let [dir-file (fs/file dir ".github" "workflows")]
-    (when (fs/directory? dir-file)
-      (->> (file-seq dir-file)
-           (filter (fn [f]
-                     (and (fs/regular-file? f)
-                          (re-seq #"\.ya?ml$" (fs/file-name f)))))
-           (mapcat #(extract-deps (u.file/data-friendly-path %)
-                                  (fs/slurp %)))))))
-
-(defn- load-action-deps
-  [dir]
-  (let [dir-file (fs/file dir ".github" "actions")]
-    (when (fs/directory? dir-file)
-      (->> (file-seq dir-file)
-           (filter (fn [f]
-                     (and (fs/regular-file? f)
-                          (re-seq #"^action\.ya?ml$" (fs/file-name f)))))
-           (mapcat #(extract-deps (u.file/data-friendly-path %)
-                                  (slurp %)))))))
+(defn discover-files
+  [options]
+  (u.dep/project-files
+   options {:project-type :github-action
+            :default-files [{:root-dir ".github/workflows" :file-pat #".*\.ya?ml"}
+                            {:root-dir ".github/actions"   :file-pat #"action\.ya?ml"}]}))
 
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (not-empty
-    (concat
-     (load-workflow-deps dir)
-     (load-action-deps dir)))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (slurp file)))

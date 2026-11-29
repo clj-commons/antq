@@ -41,6 +41,9 @@
     (doseq [n (range 7)]
       (fs/create-dir (td (str "dir" (inc n)))))
     (spit (td "not-a-dir") "foo")
+    (doseq [n (range 7)]
+      (spit (td (str "file" (inc n))) "foo"))
+    (fs/create-sym-link (td "file1-link") "file1")
     (f)))
 
 (t/deftest cli-options-test
@@ -118,14 +121,47 @@
         (t/is (match? (res {:opts {:dirs [(td "dir1") (td "dir2") "."]}})
                       (sut/parse-args ["-d" (td "dir1") "-d" (td "dir2") "-d" "." "--exclude-cwd"])))))
 
+    (t/testing "--file"
+      (t/testing "single"
+        (t/is (match? (res {:opts {:dirs ["."]
+                                   :files [{:project-type :clojure-cli :file (td "file1")}]}})
+                      (sut/parse-args ["--file" (str "clojure-cli=" (td "file1"))]))))
+
+      (t/testing "validation"
+        (t/is (match? (res-err {:errors [{:cause :validate :msg #"Invalid value .*--file <project-type>: bad-type"}]})
+                      (sut/parse-args [(str "--file=bad-type=" (td "file1"))]))
+              "invalid type")
+        (t/is (match? (res-err {:errors [{:cause :validate :msg #"Invalid value .*--file <project-type>: clojure-tools"}]})
+                      (sut/parse-args ["--file" (str "clojure-tools=" (td "file1"))]))
+              "unsupported type")
+        (t/is (match? (res-err {:errors [{:msg (str "Invalid value for --file <file>: file not found: " (td "file-missing"))}]})
+                      (sut/parse-args ["--file" (str "clojure-cli=" (td "file-missing"))]))
+              "missing file")
+        (t/is (match? (res-err {:errors [{:msg (str "Invalid value for --file <file>: must be a file: " (td "dir1"))}]})
+                      (sut/parse-args ["--file" (str "clojure-cli=" (td "dir1"))]))
+              "not a file")
+        (t/testing "duplicate files"
+          (t/is (match? (res-err {:errors [{:msg (str "--file values must be unique, dupe found: babashka=" (td "file1"))}]})
+                        (sut/parse-args ["--file" (str "babashka=" (td "file1"))
+                                         "--file" (str "babashka=" (td "file1"))]))
+                "literal")
+          (t/is (match? (res-err {:errors [{:msg (str "--file values must be unique, dupe found: babashka=" (td "file1") " & babashka=" (td "file1-link"))}]})
+                        (sut/parse-args ["--file" (str "babashka=" (td "file1"))
+                                         "--file" (str "babashka=" (td "file1-link"))]))
+                "equivalent")
+          (t/is (match? (res-err {:errors [{:msg (str "--file values must be unique, dupe found: babashka=" (td "file1") " & pom=" (td "file1"))}]})
+                        (sut/parse-args ["--file" (str "babashka=" (td "file1"))
+                                         "--file" (str "pom=" (td "file1"))]))
+                "diff project type"))))
+
     (t/testing "--skip"
       (t/is (match? (res {:opts {:skip #{:boot :clojure-cli}}})
                     (sut/parse-args ["--skip" "boot"
                                      "--skip=clojure-cli"])))
 
       (t/testing "validation error"
-        (t/is (match? (res-err {:errors [{:cause :validate :msg #"Invalid value.*skip.*gradle"}]})
-                      (sut/parse-args ["--skip=gradle"])))))
+        (t/is (match? (res-err {:errors [{:cause :validate :msg #"Invalid value.*skip.*nope"}]})
+                      (sut/parse-args ["--skip=nope"])))))
 
     (t/testing "--error-format"
       (t/is (match? (res {:opts {:error-format "foo"}})

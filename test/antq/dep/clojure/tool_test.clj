@@ -1,43 +1,39 @@
 (ns antq.dep.clojure.tool-test
   (:require
    [antq.dep.clojure.tool :as sut]
-   [antq.record :as r]
+   [antq.test-helper :as h]
    [antq.test-report]
    [babashka.fs :as fs]
    [clojure.test :as t]
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test]))
 
-(def ^:private test-dir-file
+(def ^:private test-dir
   (fs/file "test" "resources" "dep" "clojure-cli-tool"))
 
 (def ^:private file-path
-  (str (fs/absolutize (fs/file test-dir-file "dummy.edn"))))
+  (str (fs/file test-dir "dummy.edn")))
 
-(defn- git-tag-dependency
-  [m]
-  (r/map->Dependency (merge {:project :clojure-tool
-                             :type :git-tag-and-sha
-                             :file file-path}
-                            m)))
+(def ^:private git-tag-dep
+  (h/dep-fn {:project :clojure-tool
+             :type :git-tag-and-sha
+             :file file-path}))
 
-(t/deftest extract-deps-test
-  (let [content (pr-str '{:lib foo/bar
-                          :coord {:git/tag "1.0.0"
-                                  :git/sha "dummy sha"
-                                  :git/url "https://example.com"}})]
-    (t/is (match?
-           (m/nested-equals
-            (git-tag-dependency {:name "foo/bar" :version "1.0.0"
-                                 :extra {:url "https://example.com" :sha "dummy sha"}}))
-           (sut/extract-deps file-path content)))))
+(t/deftest discover-files-test
+  (with-redefs [sut/tools-dir (fn [] test-dir)]
+    (t/is (match? (m/nested-equals [{:project-type :clojure-tool :file file-path}])
+                  (sut/discover-files {})))))
+
+(t/deftest load-deps-test
+  (t/is (match?
+         (m/nested-equals
+          [(git-tag-dep {:name "com.github.liquidz/antq"
+                         :version "1.5.1"
+                         :extra {:url "https://github.com/clj-commons/antq.git"
+                                 :sha "bc28de64fb36b395da4267e8d7916d1a9e167bcd"}})])
+         (sut/load-deps file-path))))
 
 (t/deftest extract-deps-local-root-test
   (let [content (pr-str '{:lib foo/bar
                           :coord {:local/root "/path/to/local"}})]
-    (t/is (nil? (sut/extract-deps file-path content)))))
-
-(t/deftest load-deps-test
-  (let [dir test-dir-file
-        deps (sut/load-deps dir)]
-    (t/is (every? #(= :git-tag-and-sha (:type %)) deps))))
+    (t/is (match? [] (sut/extract-deps file-path content)))))

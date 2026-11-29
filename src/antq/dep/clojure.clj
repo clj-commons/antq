@@ -13,8 +13,6 @@
    [clojure.tools.deps.extensions.git :as git]
    [clojure.walk :as walk]))
 
-(declare load-deps)
-
 (defn user-deps-repository
   []
   (let [file (deps-edn/user-deps-path)]
@@ -105,11 +103,15 @@
       (get const/deps-exclude-key)
       (u.dep/ensure-version-list)))
 
-(defn extract-deps
-  [file-path deps-edn-content-str & [loaded-dir-set]]
+(defn- unique-file-path
+  [file]
+  ;; cannot use real-path because file might not exist
+  (fs/canonicalize file))
+
+(defn- extract-deps*
+  [file-path deps-edn-content-str visited-file-set]
   (let [deps (atom [])
         edn (edn/read-string deps-edn-content-str)
-        loaded-dir-set (or loaded-dir-set (atom #{}))
         cross-project-repositories (user-deps-repository)]
     (walk/postwalk (fn [form]
                      (when (and (sequential? form)
@@ -131,8 +133,16 @@
                        [nil]
 
                        (contains? opt :local/root)
-                       (let [path (get-local-root-relative-path file-path opt)]
-                         (load-deps path loaded-dir-set))
+                       (let [path (get-local-root-relative-path file-path opt)
+                             file (fs/file path const.project-file/clojure-cli)
+                             unique-file (unique-file-path file)]
+                         ;; avoid infinite loop, load from each file only once
+                         (when (= 1 (-> (swap! visited-file-set update unique-file (fnil inc 0))
+                                        (get unique-file)))
+                           (when (fs/exists? file)
+                             (extract-deps* (u.file/data-friendly-path file)
+                                            (fs/slurp file)
+                                            visited-file-set))))
 
                        (and (string? (:version type-and-version))
                             (seq (:version type-and-version)))
@@ -152,16 +162,21 @@
                        [nil]))))
          (remove nil?))))
 
+(defn extract-deps
+  [file-path deps-edn-content-str]
+  (let [visited-files (atom {(unique-file-path file-path) 1})
+        deps (extract-deps* file-path
+                            deps-edn-content-str
+                            visited-files)]
+    ;; add internal metadata for test verification purposes only
+    (with-meta (into [] deps) {:_antq/visited-files @visited-files})))
+
+(defn discover-files
+  [options]
+  (u.dep/project-files options {:project-type :clojure-cli
+                                :default-files [const.project-file/clojure-cli]}))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir] (load-deps dir (atom #{})))
-  ([dir loaded-dir-set]
-   (let [unique-dir (fs/canonicalize dir)] ; can't use real-path because dir might not actually exist
-     ;; Avoid infinite loop, load from each dir only once
-     (when-not (contains? @loaded-dir-set unique-dir)
-       (swap! loaded-dir-set conj unique-dir)
-       (let [file (fs/file dir const.project-file/clojure-cli)]
-         (when (fs/exists? file)
-           (extract-deps (u.file/data-friendly-path file)
-                         (fs/slurp file)
-                         loaded-dir-set)))))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (fs/slurp file)))

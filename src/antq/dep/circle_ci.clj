@@ -1,6 +1,8 @@
 (ns ^:no-doc antq.dep.circle-ci
   (:require
+   [antq.constant.project-file :as const.project-file]
    [antq.record :as r]
+   [antq.util.dep :as u.dep]
    [antq.util.file :as u.file]
    [babashka.fs :as fs]
    [clj-yaml.core :as yaml]
@@ -25,10 +27,12 @@
                      acc))
                  []))))
 
+(defn discover-files
+  [options]
+  (u.dep/project-files options {:project-type :circle-ci
+                                :default-files [const.project-file/circle-ci]}))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (let [config-file (fs/file dir ".circleci/config.yml")]
-     (when (fs/exists? config-file)
-       (extract-deps (u.file/data-friendly-path config-file)
-                     (fs/slurp config-file))))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                (fs/slurp file)))

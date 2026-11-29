@@ -29,52 +29,62 @@ toc::[]
 * If your project is using an earlier version of Clojure, all should be fine; see this link:./doc/non-supported-clojure-version.adoc[tip]
 * We recommend that you always use the latest Babashka
 
-== Supported files
+[[project-types]]
+== Project Types
 
 |===
-| File | Tool/Service | Supports Upgrade? | Note
+| File | Website | `antq` Project Type |  Supports Upgrade? | Note
 
 | deps.edn
 | https://clojure.org/guides/deps_and_cli[Clojure CLI]
+| `clojure-cli`
 | {sym-yes}
 |
 
 | shadow-cljs.edn
 | https://github.com/thheller/shadow-cljs[Shadow-cljs]
+| `shadow-cljs`
 | {sym-yes}
 |
 | project.clj
 | https://leiningen.org[Leiningen]
+| `leiningen`
 | {sym-yes}
 | Can be used via <<usage-lein-as-program, program>> or via <<usage-lein-as-plugin, plugin>>.
 
 | build.boot
 | https://github.com/boot-clj/boot[Boot]
+| `boot`
 | {sym-yes}
 |
 
 | pom.xml
 | https://maven.apache.org[Maven]
+| `pom`
 | {sym-yes}
 |
 
 | .circleci/config.yml
 | https://circleci.com/[CircleCI]
+| `circle-ci`
 | {sym-yes}
 |
 
 | .github/workflows/*.yml
 | https://github.com/features/actions[GitHub Actions]
+| `github-action`
 | {sym-yes}
 | Upgrades an action pinned to a commit SHA with a version comment, such as `actions/checkout@<sha> # v4.1.0`, to the commit of its latest release.
 
 | bb.edn
 | https://book.babashka.org/index.html#_bb_edn[Babashka]
+| `babashka`
 | {sym-yes}
 |
 
 | build.gradle, build.gradle.kts
 | https://gradle.org[Gradle]
+| `gradle`
 | {sym-no}
 | Experimental. +
 Uses the project's `gradlew` file if present; otherwise the `gradle` command must be installed.
@@ -83,6 +93,7 @@ See <<opt-check-gradle>> option.
 
 | ~/.clojure/tools
 | https://clojure.org/reference/clojure_cli#tools[Clojure CLI Tools]
+| `clojure-tools`
 | {sym-yes}
 | Disabled by default. +
 See <<opt-check-clojure-tools>> option.
@@ -232,6 +243,8 @@ Note the use of quotes `"` here, `;` is a command separator in PowerShell.
 Alternatively, avoid the separator via:
 
 `--directory dira dirb`
+
+**Note** `--file` does not support `:`/`;` repeat syntax.
 ====
 
 [NOTE]
@@ -310,6 +323,20 @@ Omit the current directory (`.`) from the project files search path.
 
 E.g. `-d foo --directory=bar:baz --exclude-cwd` will search "foo", "baz", and "bar" directories.
 
+=== --file=<project-type>=<file> ...
+Target a specific `<file>` of `<project-type>`.
+<<project-types,`<project type>`>>  must be one of `babashka`, `boot`, `circle-ci`, `clojure-cli`, `github-action`, `leiningen`, `pom`, or `shadow-cljs`.
+
+Repeat for multiple.
+
+Project files are automatically detected in the project file search path by location and name.
+
+This option is handy if you have specific file(s), perhaps with unconventional naming, that you'd like to target.
+
+E.g. `--file clojure-cli=/path/to/global-deps.edn`.
+
+Use with <<opt-exclude-cwd>> if you'd like `antq` to not auto-discover files under the current working directory.
+
 === --focus=<artifact-name[@version]> ...
 Focus version checking for specified artifacts only.
 Specify multiple times for multiple artifacts.
@@ -327,13 +354,14 @@ E.g. `--focus=com.github.liquidz/antq@50.2.0`
 This will set the antq dependency to version 50.2.0, even if that version doesn't exist.
 
 === --skip=<project-type> ...
-Skip searching of specified project files by type.
-Must be one of `babashka`, `boot`, `clojure-cli`, `github-action`, `leiningen`, `pom`, or `shadow-cljs`.
+Skip searching of specified files by <<project-types,project type>>.
+Must be one of `babashka`, `boot`, `circle-ci`, `clojure-cli`, `github-action`, `gradle`, `leiningen`, `pom`, or `shadow-cljs`.
 Specify multiple times to skip multiple project file types.
 
 E.g. `--skip=pom --skip=leiningen`
 
 NOTE: `gradle` is now skipped by default, use <<opt-check-gradle>> to search for gradle projects.
+`--skip=gradle` can be used to suppress logging about discovered gradle projects.
 
 [[opt-error-format]]
 === --error-format=<error-format>

@@ -2,6 +2,7 @@
   (:require
    [antq.changelog :as changelog]
    [antq.core :as sut]
+   [antq.dep.clojure.tool :as dep.clj.tool]
    [antq.record :as r]
    [antq.test-helper :as h]
    [antq.test-report]
@@ -413,7 +414,9 @@
   (->> deps
        (mapv :file)
        distinct
-       (mapv #(fs/relativize project-dir %))
+       (mapv #(if (fs/absolute? %)
+                %
+                (fs/relativize project-dir %)))
        (mapv str)
        (mapv h/os-path)
        set))
@@ -448,6 +451,44 @@
                          (mapv :file)
                          distinct))))
 
+    (t/testing "files"
+      (t/is (match? {:ret []
+                     :logged []}
+                    (h/with-log-capture
+                     (sut/fetch-deps {:files []})))
+            "none")
+      (t/is (match? {:ret (m/via dep-files #{"deps.edn"})
+                     :logged []}
+                    (h/with-log-capture
+                     (sut/fetch-deps {:files [{:project-type :clojure-cli
+                                               :file (str (fs/file project-dir "deps.edn"))}]})))
+            "one")
+      (t/is (match? {:ret (m/via dep-files #{"deps.edn" "pom.xml"})
+                     :logged []}
+                    (h/with-log-capture
+                     (sut/fetch-deps {:files [{:project-type :clojure-cli
+                                               :file (str (fs/file project-dir "deps.edn"))}
+                                              {:project-type :pom
+                                               :file (str (fs/file project-dir "pom.xml"))}]})))
+            "multiple")
+      (t/is (match? {:ret (m/via dep-files (disj all-files "build.gradle"))
+                     :logged [{:level :warn,
+                               :msg (format "user specified file clojure-cli=%s already auto-discovered"
+                                            (fs/file project-dir "deps.edn"))}]}
+                    (h/with-log-capture
+                     (sut/fetch-deps {:dirs [project-dir]
+                                      :skip #{:gradle}
+                                      :files [{:project-type :clojure-cli
+                                               :file (str (fs/file project-dir "deps.edn"))}]})))
+            "file overlaps with discovered file of same project type")
+      (t/is (thrown-with-msg? clojure.lang.ExceptionInfo
+                              #"Unexpected: Duplicates for project file specified: clojure-cli=./target/test/fetch-deps-test/deps.edn, babashka=target/test/fetch-deps-test/deps.edn, clojure-cli=target/test/fetch-deps-test/deps.edn"
+              ;; these should have been rejected at CLI interface
+              (sut/fetch-deps {:files [{:project-type :clojure-cli :file "target/test/fetch-deps-test/deps.edn"}
+                                       {:project-type :clojure-cli :file "./target/test/fetch-deps-test/deps.edn"}
+                                       {:project-type :babashka :file "target/test/fetch-deps-test/deps.edn"}]}))
+            "throws on dupe specified files"))
+
     (t/testing "skip"
       (doseq [[skips expected-excluded-files]
               [[#{}               ["build.gradle"]]
@@ -464,6 +505,40 @@
                         (h/with-log-capture
                          (sut/fetch-deps {:dirs [project-dir]
                                           :skip skips})))))))))
+
+(t/deftest fetch-deps-clojure-tools-test
+  (let [project-dir "target/test/fetch-deps-clojure-tools"
+        all-files (setup-deps-scenario project-dir)
+        dep-files #(dep-files project-dir %)
+        empty-dir (fs/file project-dir "empty-dir")]
+    (fs/create-dirs empty-dir)
+    (t/testing "tools don't exist"
+      (let [tools-dir (fs/file (fs/absolutize empty-dir))]
+        (t/is (match? {:ret (m/via dep-files (disj all-files "build.gradle"))
+                       :logged []}
+                      (with-redefs [dep.clj.tool/tools-dir (constantly tools-dir)]
+                        (h/with-log-capture
+                         (sut/fetch-deps {:dirs [project-dir]
+                                          :skip #{:gradle}
+                                          :check-clojure-tools true})))))))
+    (t/testing "tool exists"
+      (let [tools-dir (fs/file (fs/absolutize "test/resources/dep/clojure-cli-tool"))
+            tool-file (str (fs/file tools-dir "dummy.edn"))]
+        (t/is (match? {:ret (m/via dep-files (-> all-files
+                                                 (disj "build.gradle")
+                                                 (conj tool-file)))
+                       :logged []}
+                      (h/with-log-capture
+                       (with-redefs [dep.clj.tool/tools-dir (constantly tools-dir)]
+                         (sut/fetch-deps {:dirs [project-dir]
+                                          :skip #{:gradle}
+                                          :check-clojure-tools true})))))
+        (t/testing "no dirs"
+          (t/is (match? {:ret (m/via dep-files (set [tool-file]))
+                         :logged []}
+                        (h/with-log-capture
+                         (with-redefs [dep.clj.tool/tools-dir (constantly tools-dir)]
+                           (sut/fetch-deps {:check-clojure-tools true}))))))))))
 
 (t/deftest ^:gradle fetch-deps-gradle-test
   ;; gradle does not run on the entire broader set of of supported antq JDKs, hence this tagged

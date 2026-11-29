@@ -174,7 +174,7 @@ gradle.beforeProject { p ->
       ;; Not chained with `ex`: a failing run reports only the root cause,
       ;; e.g. "error=2, No such file or directory" without the command name.
       (throw (ex-info (str "Failed to read " relative-file-path ": " (.getMessage ex))
-                      (assoc (ex-data ex) :file relative-file-path))))))
+                      (assoc (ex-data ex) :file (str relative-file-path)))))))
 
 (defn discover-project
   ^File
@@ -184,9 +184,16 @@ gradle.beforeProject { p ->
        (filter #(fs/regular-file? %))
        (first)))
 
+(defn discover-files
+  [{:keys [dirs]}]
+  (->> (keep (fn [d]
+               (discover-project d))
+             dirs)
+       u.file/distinct-files
+       (mapv (fn [f] {:project-type :gradle :file (str f)}))
+       (sort-by :file)))
+
 (defn load-deps
-  ([] (load-deps "."))
-  ([dir]
-   (when-let [file (discover-project dir)]
-     (extract-deps (u.file/data-friendly-path file)
-                   file))))
+  [file]
+  (extract-deps (u.file/data-friendly-path file)
+                file))

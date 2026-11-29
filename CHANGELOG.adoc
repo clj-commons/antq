@@ -100,6 +100,8 @@ https://github.com/clj-commons/antq/issues/228[#228]: Command-line-interface now
 * https://github.com/clj-commons/antq/issues/299[#299]: New `--cooldown` option, e.g. `--cooldown=7d`, to only suggest Maven versions released at least that long ago.
 The table also shows the age of the current and latest versions of Maven dependencies.
 (thanks, https://github.com/aadrian[@aadrian]!)
+* https://github.com/clj-commons/antq/issues/296[#296]: New `--file` option allows analysis of specific files, e.g. `--file=clojure-cli=~/foo/bar/custom-deps.edn`
+(https://github.com/lread[@lread])
 * https://github.com/clj-commons/antq/pull/289[#289]: New `--no-progress` option to suppress progress indicator while analyzing deps
 (thanks, https://github.com/kirked[@kirked]!)
 * https://github.com/clj-commons/antq/issues/384[#451]: New `--no-color` option to output only plain text.
