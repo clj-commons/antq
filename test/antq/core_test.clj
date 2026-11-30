@@ -584,6 +584,24 @@
                       (h/with-log-capture
                        (sut/fetch-deps {:dirs [project-dir]}))))))))
 
+(t/deftest dupe-deps-deduped-test
+  (let [project-dir "target/test/dupe-deps-deduped-test"
+        bb-edn (str (fs/file project-dir "bb.edn"))
+        deps-edn (str (fs/file project-dir "deps.edn"))
+        dep (h/dep-fn {:project :clojure :type :java})]
+    (fs/delete-tree project-dir)
+    (fs/create-dirs project-dir)
+    (binding [*print-namespace-maps* false]
+      (spit bb-edn (pr-str {:deps {'foo/bar {:mvn/version "0.0.1"}
+                                   ;; because we also load local/root this will pick up deps.edn
+                                   'foo/baz {:local/root "."}}}))
+      ;; and deps.edn will also be loaded independent of the bb.edn local/root reference
+      (spit deps-edn (pr-str {:deps {'foo/boop {:mvn/version "1.2.3"}}})))
+    (t/is (match? (m/nested-equals
+                   [(dep {:name "foo/bar" :version "0.0.1" :file bb-edn})
+                    (dep {:name "foo/boop" :version "1.2.3" :file deps-edn})])
+                  (sut/fetch-deps {:dirs [project-dir]})))))
+
 (t/deftest no-deps-found-test
   (let [test-dir "target/test/no-deps-found-test"]
     (fs/delete-tree test-dir)
