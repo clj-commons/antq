@@ -388,7 +388,9 @@
                               :gradle (dep.gradle/load-deps file)
                               :clojure-tool (dep.clj.tool/load-deps file))]
                    (into acc deps)))
-               [])))
+               [])
+       (distinct)
+       (into [])))
 
 (defn ^:no-doc mark-only-newest-version-flag
   [deps]
