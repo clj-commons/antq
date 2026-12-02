@@ -9,7 +9,7 @@
 * ensure that the Continuous Integration checks pass.
 * feel free to pester the project maintainers about your PR if it hasn't been responded to.
 Sometimes notifications can be missed.
-* read the link:doc/02-developer-guide.adoc[Developer Guide].
+* read the link:doc/developer-guide.adoc[Developer Guide].
 
 == Don't
 
