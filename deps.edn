@@ -55,7 +55,7 @@
    :main-opts ["-m" "cljstyle.main"]}
 
   :clj-kondo
-  {:deps {clj-kondo/clj-kondo {:mvn/version "2026.10.26"}}
+  {:deps {clj-kondo/clj-kondo {:mvn/version "2026.12.07"}}
    :main-opts ["-m" "clj-kondo.main"]}
 
   :eastwood {:extra-deps {jonase/eastwood {:mvn/version "1.4.3"}}
