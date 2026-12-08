@@ -150,6 +150,27 @@ clojure -Tantq outdated :help true
 clojure -Tantq outdated :check-clojure-tools true :upgrade true
 ----
 
+[NOTE]
+====
+If you're new to -T tools, you might be surprised that they throw for seemingly unexceptional events, such as a command line typo or outdated deps.
+For example, a typo:
+
+[source, shell]
+----
+$ clojure -Tantq outdated :foo true
+[ERROR] Unknown option: :foo
+
+For full usage help, specify: :help true
+Execution error (ExceptionInfo) at antq.tool/outdated$fn (tool.clj:41).
+Exited
+
+Full report at:
+/tmp/clojure-11274414429107796740.edn
+----
+This is the nature of `clojure` `-T` and `-X` invocations: they are meant to be chainable, so they throw rather than exit.
+If you prefer a more conventional CLI experience, consider invoking via <<usage-bbin,bbin>> or via <<usage-clojure-cli, clojure main>>.
+====
+
 [[usage-bbin]]
 === Babashka (bbin)
 
