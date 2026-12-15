@@ -15,11 +15,16 @@ jobs:
       - name: Setup
         uses: ./.github/actions/shared-setup
 
-      # The runner image comes with a later version gradle that does not work with antq unit tests yet
+      - name: Install Leiningen
+        uses: DeLaGuardo/setup-clojure@13.8.0
+        with:
+          lein: 'latest'
+
+      # Should match latest gradle from test.yml test-gradle
       - name: Install Gradle for antq
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '9.8.1'
+          gradle-version: '9.9.2'
 
       - name: Run cloverage
         run: bb test-coverage
