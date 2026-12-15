@@ -36,7 +36,7 @@ runs:
       with:
         cli: 'latest'
         bb: 'latest'
-        lein: '2.12.0' # https://github.com/DeLaGuardo/setup-clojure/issues/138
+        lein: 'latest'
 
     - name: Tools Versions
       shell: ${{ inputs.shell }}
