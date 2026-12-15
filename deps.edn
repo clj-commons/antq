@@ -7,7 +7,7 @@
   org.clojure/data.json {:mvn/version "2.5.2"}
   babashka/fs {:mvn/version "0.5.35"}
   babashka/process {:mvn/version "0.6.26"}
-  org.babashka/http-client {:mvn/version "0.4.26"}
+  org.babashka/http-client {:mvn/version "0.4.27"}
   org.babashka/cli {:mvn/version "0.12.92"}
   clj-commons/clj-yaml {:mvn/version "1.0.30"}
   version-clj/version-clj {:mvn/version "2.0.3"}
