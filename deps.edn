@@ -5,9 +5,9 @@
   org.clojure/data.zip {:mvn/version "1.1.1"}
   org.clojure/tools.deps {:mvn/version "0.33.1655"}
   org.clojure/data.json {:mvn/version "2.5.2"}
-  babashka/fs {:mvn/version "0.5.34"}
+  babashka/fs {:mvn/version "0.5.35"}
   babashka/process {:mvn/version "0.6.26"}
-  org.babashka/http-client {:mvn/version "0.4.26"}
+  org.babashka/http-client {:mvn/version "0.4.27"}
   org.babashka/cli {:mvn/version "0.12.92"}
   clj-commons/clj-yaml {:mvn/version "1.0.30"}
   version-clj/version-clj {:mvn/version "2.0.3"}
@@ -35,12 +35,12 @@
                 org.flatland/ordered {:mvn/version "1.16.13"}
                 io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha "dfb30dd"}
                 lambdaisland/deep-diff2 {:mvn/version "2.14.235"}
-                http-kit/http-kit {:mvn/version "2.8.1"}
+                http-kit/http-kit {:mvn/version "2.9.0"}
                 meta-merge/meta-merge {:mvn/version "1.0.0"}}}
 
   :nrepl/jvm
   {:extra-deps {nrepl/nrepl {:mvn/version "1.8.0"}
-                cider/cider-nrepl {:mvn/version "0.64.1"}
+                cider/cider-nrepl {:mvn/version "0.65.1"}
                 refactor-nrepl/refactor-nrepl {:mvn/version "3.16.0"}}
    :jvm-opts ["-XX:-OmitStackTraceInFastThrow" "-Djdk.attach.allowAttachSelf"]
    :main-opts ["-m" "nrepl.cmdline"

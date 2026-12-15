@@ -33,6 +33,35 @@ jobs:
       - name: run unit tests
         run: bb test-clj --clojure-version all --exclude :integration --exclude :gradle --exclude :lint
 
+  test-integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        # lein 2.13.0 and 2.13.1 are not working on JDK 11, so we'll exclude it for now
+        # see https://codeberg.org/leiningen/leiningen/issues/123
+        jdk: ['11', '17', '21', '25', '27']
+        os: ['ubuntu', 'windows']
+        exclude:
+          - {jdk: '11', os: 'windows'}
+
+    name: clj-integration ${{ matrix.os }} jdk ${{ matrix.jdk }}
+
+    runs-on: ${{ matrix.os }}-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup
+        uses: ./.github/actions/shared-setup
+        with:
+          jdk: ${{ matrix.jdk }}
+
+      - name: Install Leiningen
+        uses: DeLaGuardo/setup-clojure@13.8.0
+        with:
+          lein: 'latest'
+
       - name: run integration tests
         run: bb test-clj --include :integration
 
