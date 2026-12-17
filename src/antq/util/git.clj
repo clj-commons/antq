@@ -3,6 +3,7 @@
    [antq.constant :as const]
    [antq.log :as log]
    [antq.util.async :as u.async]
+   [antq.util.function :as u.fn]
    [clojure.java.shell :as sh]
    [clojure.string :as str]))
 
@@ -58,7 +59,7 @@
    const/ls-remote-timeout-msec))
 
 (def ^:private ls-remote
-  (memoize ls-remote*-with-timeout))
+  (u.fn/memoize ls-remote*-with-timeout))
 
 (defn- tags-by-ls-remote*
   [url]
@@ -66,7 +67,7 @@
       (extract-tags)))
 
 (def tags-by-ls-remote
-  (memoize tags-by-ls-remote*))
+  (u.fn/memoize tags-by-ls-remote*))
 
 (defn- head-sha-by-ls-remote*
   [url]
@@ -79,10 +80,10 @@
       (extract-sha-by-ref-name (str "refs/tags/" tag-name))))
 
 (def head-sha-by-ls-remote
-  (memoize head-sha-by-ls-remote*))
+  (u.fn/memoize head-sha-by-ls-remote*))
 
 (def tag-sha-by-ls-remote
-  (memoize tag-sha-by-ls-remote*))
+  (u.fn/memoize tag-sha-by-ls-remote*))
 
 (defn find-tag
   [url s]

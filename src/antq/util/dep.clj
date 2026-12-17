@@ -82,7 +82,8 @@
               (u.url/ensure-git-https-url)))
     ;; Skip showing the diff URL when the POM cannot be read
     (catch Exception _ nil)))
-(def get-scm-url (u.fn/memoize-by get-scm-url* :name))
+
+(def get-scm-url (u.fn/memoize get-scm-url* #(-> % first :name)))
 
 (defn ensure-version-list
   [x]

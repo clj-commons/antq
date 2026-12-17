@@ -3,6 +3,7 @@
    [antq.log :as log]
    [antq.util.env :as u.env]
    [antq.util.file :as u.file]
+   [antq.util.function :as u.fn]
    [clojure.java.io :as io]
    [clojure.java.shell :as shell]
    [clojure.string :as str]))
@@ -52,7 +53,7 @@
                        "See `lein help gpg` for how to install gpg."))
        (read-string out)))))
 
-(def ^:private credentials-fn (memoize credentials-fn*))
+(def ^:private credentials-fn (u.fn/memoize credentials-fn*))
 
 (defn get-credential
   [url]
