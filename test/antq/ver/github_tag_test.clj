@@ -4,6 +4,7 @@
    [antq.test-helper :as h]
    [antq.test-report]
    [antq.util.exception :as u.ex]
+   [antq.util.function :as u.fn]
    [antq.util.git :as u.git]
    [antq.ver :as ver]
    [antq.ver.github-tag :as sut]
@@ -63,13 +64,13 @@
                         ["bar-sha" "BAR"]]
                        (map #(str/join "\t" %))
                        (str/join "\n"))]
-    (with-redefs [;; Disable memoize
-                  u.git/ls-remote #'u.git/ls-remote*-with-timeout
-                  u.git/tags-by-ls-remote #'u.git/tags-by-ls-remote*
-                  sut/get-sorted-versions-by-ls-remote #'sut/get-sorted-versions-by-ls-remote*
-                  sut/get-sorted-versions-by-url #'sut/get-sorted-versions-by-url*
-
-                  slurp (fn [& _]
+    ;; clear memoized
+    (doseq [f [#'u.git/ls-remote
+               #'u.git/tags-by-ls-remote
+               #'sut/get-sorted-versions-by-ls-remote
+               #'sut/get-sorted-versions-by-url]]
+      (u.fn/memoized-cache-clear! @f))
+    (with-redefs [slurp (fn [& _]
                           (reset! api-errored true)
                           (throw (Exception. "test exception")))
                   sh/sh (fn [& args]

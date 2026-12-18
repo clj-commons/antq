@@ -6,6 +6,7 @@
    [antq.util.bb :refer [if-bb]]
    [antq.util.dep :as u.dep]
    [antq.util.exception :as u.ex]
+   [antq.util.function :as u.fn]
    [antq.util.maven :as u.mvn]
    [antq.ver :as ver]
    [clojure.set :as set]
@@ -53,7 +54,7 @@
         (throw ex)))))
 
 (def get-sorted-versions-by-name
-  (memoize get-sorted-versions-by-name*))
+  (u.fn/memoize get-sorted-versions-by-name*))
 
 (defmethod ver/get-sorted-versions :java
   [dep options]

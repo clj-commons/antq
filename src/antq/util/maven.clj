@@ -5,6 +5,7 @@
    [antq.log :as log]
    [antq.util.bb :refer [if-bb]]
    [antq.util.file :as u.file]
+   [antq.util.function :as u.fn]
    [antq.util.leiningen :as u.lein]
    [antq.util.ver :as u.ver]
    [antq.util.xml :as u.xml]
@@ -121,7 +122,7 @@
           nil)))))
 
 (def get-local-versions
-  (memoize get-local-versions*))
+  (u.fn/memoize get-local-versions*))
 
 (defn pom-url
   "Returns the URL of the POM of `version` in the repository at `repo-url`.
@@ -192,7 +193,7 @@
   Without one, logs a warning (shown with `--verbose`).
   On the JVM, the repositories are taken as tools.deps resolves them: central and clojars first,
   mirrors and credentials from settings.xml applied."
-  (memoize release-date*))
+  (u.fn/memoize release-date*))
 
 (defn authenticator
   ^Authenticator

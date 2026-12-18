@@ -6,24 +6,46 @@
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test]))
 
-(defn- test-fn*
-  [m counter-atom]
-  (assoc m :count (swap! counter-atom inc)))
+(t/deftest memoize-test
+  (let [state (atom "")
+        real-fn (fn [& args] (apply swap! state str "." args))
+        memoed-fn (sut/memoize real-fn)]
+    (t/is (= ".123" (memoed-fn 1 2 3)))
+    (t/is (= ".123" (memoed-fn 1 2 3)))
+    (t/is (= ".123.12" (memoed-fn 1 2)))
+    (t/is (= ".123.12" (memoed-fn 1 2)))
+    (sut/memoized-cache-clear! memoed-fn)
+    (t/is (= ".123.12.123" (memoed-fn 1 2 3)))
+    (t/is (= ".123.12.123" (memoed-fn 1 2 3)))
+    (t/is (= ".123.12.123.12" (memoed-fn 1 2)))
+    (t/is (= ".123.12.123.12" (memoed-fn 1 2)))))
 
-(t/deftest memoize-by-test
-  (let [test-fn (sut/memoize-by test-fn* :name)
+(t/deftest memoize-with-key-fn-test
+  (let [real-fn (fn [m counter-atom] (assoc m :count (swap! counter-atom inc)))
+        memoed-fn (sut/memoize real-fn #(-> % first :name))
         counter (atom 0)]
-    (t/testing "Should be counted because the result is not cached"
+    (t/testing "Should be counted because the alice is not cached"
       (t/is (match?
              (m/nested-equals {:name "alice" :count 1})
-             (test-fn {:name "alice"} counter))))
+             (memoed-fn {:name "alice"} counter))))
 
-    (t/testing "Should not be counted because the result is cached"
+    (t/testing "Should not be counted because alice is cached"
       (t/is (match?
              (m/nested-equals {:name "alice" :count 1})
-             (test-fn {:name "alice"} counter))))
+             (memoed-fn {:name "alice"} counter))))
 
-    (t/testing "Should be counted because the result is not cached"
+    (t/testing "Should be counted because bob is not cached"
       (t/is (match?
              (m/nested-equals {:name "bob" :count 2})
-             (test-fn {:name "bob"} counter))))))
+             (memoed-fn {:name "bob"} counter))))
+
+    (sut/memoized-cache-clear! memoed-fn)
+    (t/testing "Should be counted because alice was clear!ed"
+      (t/is (match?
+             (m/nested-equals {:name "alice" :count 3})
+             (memoed-fn {:name "alice"} counter))))
+
+    (t/testing "Should be counted because bob was clear!ed"
+      (t/is (match?
+             (m/nested-equals {:name "bob" :count 4})
+             (memoed-fn {:name "bob"} counter))))))

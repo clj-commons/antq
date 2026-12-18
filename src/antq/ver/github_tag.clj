@@ -4,6 +4,7 @@
    [antq.log :as log]
    [antq.util.async :as u.async]
    [antq.util.exception :as u.ex]
+   [antq.util.function :as u.fn]
    [antq.util.git :as u.git]
    [antq.util.ver :as u.ver]
    [antq.ver :as ver]
@@ -33,7 +34,7 @@
          (reverse))))
 
 (def get-sorted-versions-by-ls-remote
-  (memoize get-sorted-versions-by-ls-remote*))
+  (u.fn/memoize get-sorted-versions-by-ls-remote*))
 
 (defn- get-sorted-versions-by-url*
   [url]
@@ -49,7 +50,7 @@
            (reverse))))
 
 (def ^:private get-sorted-versions-by-url
-  (memoize get-sorted-versions-by-url*))
+  (u.fn/memoize get-sorted-versions-by-url*))
 
 (def ^:private get-sorted-versions-by-url-with-timeout
   (u.async/fn-with-timeout

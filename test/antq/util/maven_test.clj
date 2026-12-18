@@ -3,6 +3,7 @@
    [antq.log :as log]
    [antq.test-helper :as h]
    [antq.test-report]
+   [antq.util.function :as u.fn]
    [antq.util.leiningen :as u.lein]
    [antq.util.maven :as sut]
    [clojure.data.xml :as xml]
@@ -129,6 +130,7 @@
     "https://repo.example.com/" "com.github.foo/next.jdbc"))
 
 (t/deftest release-date-test
+  (u.fn/memoized-cache-clear! sut/release-date)
   (let [calls (atom [])
         date (java.time.Instant/parse "2026-10-20T08:20:13Z")
         repos (array-map "first" {:url "https://one.example.com"}
