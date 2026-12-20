@@ -58,7 +58,7 @@ jobs:
         with:
           lein: 'latest'
 
-      - name: Set lein jvm opts (windows only + jdk11 only)
+      - name: Set lein jvm opts (windows + jdk11 only)
         # see https://codeberg.org/leiningen/leiningen/issues/123
         if: matrix.os == 'windows' && matrix.jdk == '11'
         shell: bash
