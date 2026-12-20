@@ -37,12 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # lein 2.13.0 and 2.13.1 are not working on JDK 11, so we'll exclude it for now
-        # see https://codeberg.org/leiningen/leiningen/issues/123
         jdk: ['11', '17', '21', '25', '27']
         os: ['ubuntu', 'windows']
-        exclude:
-          - {jdk: '11', os: 'windows'}
 
     name: clj-integration ${{ matrix.os }} jdk ${{ matrix.jdk }}
 
@@ -61,6 +57,12 @@ jobs:
         uses: DeLaGuardo/setup-clojure@13.8.0
         with:
           lein: 'latest'
+
+      - name: Set lein jvm opts (windows + jdk11 only)
+        # see https://codeberg.org/leiningen/leiningen/issues/123
+        if: matrix.os == 'windows' && matrix.jdk == '11'
+        shell: bash
+        run: echo "LEIN_JVM_OPTS=-XX:+IgnoreUnrecognizedVMOptions" >> "$GITHUB_ENV"
 
       - name: run integration tests
         run: bb test-clj --include :integration
