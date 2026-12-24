@@ -13,8 +13,8 @@
     Server
     Settings)
    (org.eclipse.aether
-    DefaultRepositorySystemSession
-    RepositorySystem)
+    RepositorySystem
+    RepositorySystemSession)
    (org.eclipse.aether.artifact
     Artifact)
    (org.eclipse.aether.repository
@@ -63,8 +63,11 @@
         system ^RepositorySystem (deps.util.session/retrieve :mvn/system #(deps.util.maven/make-system))
         settings ^Settings (get-maven-settings opts)
         context ^Context (deps.util.maven/make-context :local-repo local-repo :settings settings)
-        session ^DefaultRepositorySystemSession (deps.util.maven/make-system-session context)
-        _ (.setTransferListener session custom-transfer-listener)
+        session ^RepositorySystemSession (-> (.createSessionBuilder system)
+                                             (.withRepositorySystemSession
+                                              (deps.util.maven/make-system-session context))
+                                             (.setTransferListener custom-transfer-listener)
+                                             (.build))
         artifact (deps.util.maven/coord->artifact lib {:mvn/version version})
         remote-repos (deps.util.maven/remote-repos system session (:repositories opts))]
     {:system system
@@ -95,7 +98,7 @@
 (defn get-versions
   [name opts]
   (let [{:keys [^RepositorySystem system
-                ^DefaultRepositorySystemSession  session
+                ^RepositorySystemSession  session
                 ^Artifact artifact
                 remote-repos]} (repository-system name "[0,)" opts)
         req (doto (VersionRangeRequest.)

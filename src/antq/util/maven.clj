@@ -154,7 +154,8 @@
                                    :timeout const/maven-timeout-msec
                                    ;; we aren't technically calling from aether libs here, but we are still
                                    ;; hitting maven repos, so apply aether sys prop if set
-                                   :headers {:user-agent (or (System/getProperty "aether.connector.userAgent")
+                                   :headers {:user-agent (or (System/getProperty "aether.transport.http.userAgent") ; v2.x
+                                                             (System/getProperty "aether.connector.userAgent") ; v1.x and v2.x fallback
                                                              antq-meta/user-agent)}
                                    :throw false}
                             (and username password)
