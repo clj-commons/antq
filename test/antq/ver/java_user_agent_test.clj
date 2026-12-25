@@ -21,8 +21,8 @@
   (let [lib (cache-busting-dummy-lib)]
     (h/with-server server-routes
       (fn [{:keys [base-url requests-atom]}]
-        (h/with-user-agent-property nil
-          (sut/get-sorted-versions-by-name* lib {:repositories {"test" {:url base-url}}} {}))
+        (h/with-user-agent-properties {:v1 nil :v2 nil}
+                                      (sut/get-sorted-versions-by-name* lib {:repositories {"test" {:url base-url}}} {}))
         (t/is (match? (m/seq-of {:user-agent #"antq/\d.* tools.deps/\d.*"})
                       @requests-atom))))))
 
@@ -30,7 +30,7 @@
   (let [lib (cache-busting-dummy-lib)]
     (h/with-server server-routes
       (fn [{:keys [base-url requests-atom]}]
-        (h/with-user-agent-property "user-override-agent"
-          (sut/get-sorted-versions-by-name* lib {:repositories {"test" {:url base-url}}} {}))
-        (t/is (match? (m/seq-of {:user-agent "user-override-agent"})
+        (h/with-user-agent-properties {:v1 "user-agent-override" :v2 "user-agent-override"}
+                                      (sut/get-sorted-versions-by-name* lib {:repositories {"test" {:url base-url}}} {}))
+        (t/is (match? (m/seq-of {:user-agent "user-agent-override"})
                       @requests-atom))))))

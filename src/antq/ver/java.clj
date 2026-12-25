@@ -18,6 +18,10 @@
 
 (defn- get-versions
   [name opts]
+  ;; maven resolver v2.x
+  (when-not (System/getProperty "aether.transport.http.userAgent")
+    (System/setProperty "aether.transport.http.userAgent" antq-meta/user-agent))
+  ;; maven resolver v1.x and v2.x fallback
   (when-not (System/getProperty "aether.connector.userAgent")
     (System/setProperty "aether.connector.userAgent" antq-meta/user-agent))
   (if-bb

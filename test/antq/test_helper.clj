@@ -132,22 +132,29 @@
       (finally
         (http-server/server-stop! server)))))
 
-(defn set-user-agent-property!
-  [value]
-  (if value
-    (System/setProperty "aether.connector.userAgent" value)
-    (System/clearProperty "aether.connector.userAgent")))
+(def v1-user-agent-prop "aether.connector.userAgent")
+(def v2-user-agent-prop "aether.transport.http.userAgent")
 
-(defmacro with-user-agent-property
+(defn set-user-agent-properties!
+  [{:keys [v1 v2]}]
+  (if v1
+    (System/setProperty v1-user-agent-prop v1)
+    (System/clearProperty v1-user-agent-prop))
+  (if v2
+    (System/setProperty v2-user-agent-prop v2)
+    (System/clearProperty v2-user-agent-prop)))
+
+(defmacro with-user-agent-properties
   "Runs `body` with aether.connector.userAgent set to `value` (cleared when `value` is nil),
   then restores the original value."
-  [value & body]
-  `(let [old-value# (System/getProperty "aether.connector.userAgent")]
+  [vals & body]
+  `(let [old-values# {:v1 (System/getProperty v1-user-agent-prop)
+                      :v2 (System/getProperty v2-user-agent-prop)}]
      (try
-       (set-user-agent-property! ~value)
+       (set-user-agent-properties! ~vals)
        ~@body
        (finally
-         (set-user-agent-property! old-value#)))))
+         (set-user-agent-properties! old-values#)))))
 
 (defmacro with-output-captured
   [& body]
