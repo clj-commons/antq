@@ -102,7 +102,9 @@
     (t/is (match?
            {:logged
             [{:level :error
-              :msg #"Skipped upgrade of foo/bar 1.2.3 to 4.5.6 in target/test/upgrade-test/dep.file .* antq does not support upgrading unknown-type dependencies"}]}
+              :msg (str "Skipped upgrade of foo/bar 1.2.3 to 4.5.6 in "
+                        (h/os-path dep-file)
+                        " - antq does not support upgrading unknown-type dependencies.")}]}
            (h/with-log-capture
             (sut/upgrade! [dep] {:force true}))))
     (t/is (= "original content" (slurp dep-file)) "dep file is unchanged")))
