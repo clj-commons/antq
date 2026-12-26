@@ -14,10 +14,10 @@
     (:project version-checked-dep)))
 
 (defmethod upgrader :default
-  [dep]
+  [{lib :name project-type :project :keys [version latest-version file]}]
   (log/error
-   (format "%s: Not supported yet."
-           (name (:project dep)))))
+   (format "Skipped upgrade of %s %s to %s in %s - antq does not support upgrading %s dependencies."
+           lib version latest-version file (name project-type))))
 
 (defn- confirm
   [dep force?]
