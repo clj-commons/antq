@@ -94,8 +94,11 @@ https://github.com/clj-commons/antq/issues/287[#287]: Docs and docstrings review
 This supports a better dev experience at the REPL.
 (https://github.com/lread[@lread])
 * https://github.com/clj-commons/antq/issues/450[#450]: Review, cleanup `antq` logging, highlights:
+(https://github.com/lread[@lread])
 ** ``antq``'s own logging now always output to stderr to avoid conflicts with report output.
 ** Colorized log level DEBUG/INFO/WARN/ERROR now included as log line prefix.
+** https://github.com/clj-commons/antq/issues/275[#275]: Unsupported upgrade project type error message is now more informative
+(https://github.com/lread[@lread])
 
 === New for Command Line
 * https://github.com/clj-commons/antq/issues/280[#280],

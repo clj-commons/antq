@@ -6,6 +6,7 @@
    [antq.test-report]
    [antq.upgrade :as sut]
    [antq.util.exception :as u.ex]
+   [babashka.fs :as fs]
    [clojure.java.io :as io]
    [clojure.string :as str]
    [clojure.test :as t]
@@ -89,19 +90,22 @@
                                   {:force true :reporter report/no-output-reporter})))))))
 
 (t/deftest upgrade!-unsupported-test
-  (let [[temp1] temp-files
-        dep (r/map->Dependency {:project ::unknown
-                                :latest-version "LATEST"
-                                :file temp1})]
-    (t/is (= "before0" (slurp temp1)))
-
-    (let [sw (java.io.StringWriter.)
-          err-str (binding [*err* sw]
-                    (sut/upgrade! [dep] {:force true})
-                    (str sw))]
-      (t/is (not= nil (str/index-of err-str "Not supported"))))
-
-    (t/is (= "before0" (slurp temp1)))))
+  (let [test-dir "target/test/upgrade-test"
+        dep-file (str (fs/file test-dir "dep.file"))
+        dep (r/map->Dependency {:name "foo/bar"
+                                :version "1.2.3"
+                                :project :unknown-type
+                                :latest-version "4.5.6"
+                                :file dep-file})]
+    (fs/create-dirs test-dir)
+    (spit dep-file "original content")
+    (t/is (match?
+           {:logged
+            [{:level :error
+              :msg #"Skipped upgrade of foo/bar 1.2.3 to 4.5.6 in target/test/upgrade-test/dep.file .* antq does not support upgrading unknown-type dependencies"}]}
+           (h/with-log-capture
+            (sut/upgrade! [dep] {:force true}))))
+    (t/is (= "original content" (slurp dep-file)) "dep file is unchanged")))
 
 (t/deftest upgrade!-confirm-test
   (let [[temp1] temp-files
