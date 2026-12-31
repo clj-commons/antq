@@ -19,49 +19,38 @@
     (when (fs/exists? file)
       (-> file fs/slurp edn/read-string :mvn/repos))))
 
-(defmulti extract-type-and-version
-  (fn [opt]
-    (if (map? opt)
+(defn extract-type-and-version
+  [deps-key opt]
+  (if-not (map? opt)
+    {}
+    (if (= deps-key :pods)
+      (if-let [version (:version opt)]
+        {:type :babashka-pod
+         :version version}
+        {})
       (cond
         (contains? opt :mvn/version)
-        :java
+        {:type :java
+         :version (:mvn/version opt)}
 
         (and (contains? opt :git/url)
              (some #(contains? opt %) [:tag :git/tag])
              (some #(contains? opt %) [:sha :git/sha]))
-        :git-tag-and-sha
+        {:type :git-tag-and-sha
+         :version (:tag opt (:git/tag opt))
+         :extra {:url (:git/url opt)
+                 :sha (:sha opt (:git/sha opt))}}
 
         (and (contains? opt :git/url)
              (some #(contains? opt %) [:sha :git/sha]))
-        :git-sha
+        {:type :git-sha
+         :version (:sha opt (:git/sha opt))
+         :extra {:url (:git/url opt)}}
 
         :else
-        ::unknown)
-      ::unknown)))
+        {}))))
 
-(defmethod extract-type-and-version :default
-  [_]
-  {})
-
-(defmethod extract-type-and-version :java
-  [opt]
-  {:type :java
-   :version (:mvn/version opt)})
-
-(defmethod extract-type-and-version :git-sha
-  [opt]
-  {:type :git-sha
-   :version (:sha opt (:git/sha opt))
-   :extra {:url (:git/url opt)}})
-
-(defmethod extract-type-and-version :git-tag-and-sha
-  [opt]
-  {:type :git-tag-and-sha
-   :version (:tag opt (:git/tag opt))
-   :extra {:url (:git/url opt)
-           :sha (:sha opt (:git/sha opt))}})
-
-(defn- adjust-version-via-deduction
+(defn- deduce-git-url
   [dep-name opt]
   (if (and (map? opt)
            (some #{:tag :sha :git/tag :git/sha} (keys opt))
@@ -108,26 +97,36 @@
   ;; cannot use real-path because file might not exist
   (fs/canonicalize file))
 
-(defn- extract-deps*
-  [file-path deps-edn-content-str visited-file-set]
-  (let [deps (atom [])
-        edn (edn/read-string deps-edn-content-str)
-        cross-project-repositories (user-deps-repository)]
+(defn- discover-deps
+  "Returns seq of none to many `{:deps-key :dep [dep-name opt]}` for all deps found in deps.edn `edn`"
+  [edn {:keys [deps-keys]}]
+  (let [all-deps (atom [])]
     (walk/postwalk (fn [form]
                      (when (and (sequential? form)
-                                (const/clojure-deps-keys (first form))
+                                (deps-keys (first form))
                                 (map? (second form)))
-                       (->> form
-                            (second)
-                            (seq)
-                            (remove exclude?)
-                            (swap! deps concat)))
+                       (let [deps-key (first form)
+                             deps (->> form
+                                       (second)
+                                       (seq)
+                                       (remove exclude?))]
+                         (swap! all-deps into
+                                (mapv (fn [dep]
+                                        {:deps-key deps-key :dep dep})
+                                      deps))))
                      form)
                    edn)
-    (->> @deps
-         (mapcat (fn [[dep-name opt :as dep]]
-                   (let [opt (adjust-version-via-deduction dep-name opt)
-                         type-and-version (extract-type-and-version opt)]
+    @all-deps))
+
+(defn- extract-deps-recursively
+  [file-path deps-edn-content-str visited-file-set opts]
+  (let [edn (edn/read-string deps-edn-content-str)
+        cross-project-repositories (user-deps-repository)]
+    (->> (discover-deps edn opts)
+         (mapcat (fn [{:keys [deps-key dep]}]
+                   (let [[dep-name opt] dep
+                         opt (deduce-git-url dep-name opt)
+                         type-and-version (extract-type-and-version deps-key opt)]
                      (cond
                        (not (map? opt))
                        [nil]
@@ -140,10 +139,11 @@
                          (when (= 1 (-> (swap! visited-file-set update unique-file (fnil inc 0))
                                         (get unique-file)))
                            (when (fs/exists? file)
-                             (extract-deps* (u.file/data-friendly-path file)
-                                            (fs/slurp file)
-                                            visited-file-set))))
-
+                             (extract-deps-recursively (u.file/data-friendly-path file)
+                                                       (fs/slurp file)
+                                                       visited-file-set
+                                                       ;; local/root always hits deps.edn (never bb.edn)
+                                                       (assoc opts :deps-keys const/clojure-deps-keys)))))
                        (and (string? (:version type-and-version))
                             (seq (:version type-and-version)))
                        (-> {:project :clojure
@@ -162,14 +162,19 @@
                        [nil]))))
          (remove nil?))))
 
-(defn extract-deps
-  [file-path deps-edn-content-str]
+(defn extract-deps*
+  [file-path deps-edn-content-str opts]
   (let [visited-files (atom {(unique-file-path file-path) 1})
-        deps (extract-deps* file-path
-                            deps-edn-content-str
-                            visited-files)]
+        deps (extract-deps-recursively file-path
+                                       deps-edn-content-str
+                                       visited-files
+                                       opts)]
     ;; add internal metadata for test verification purposes only
     (with-meta (into [] deps) {:_antq/visited-files @visited-files})))
+
+(defn extract-deps
+  [file-path deps-edn-content-str]
+  (extract-deps* file-path deps-edn-content-str {:deps-keys const/clojure-deps-keys}))
 
 (defn discover-files
   [options]

@@ -2,4 +2,7 @@
         with/meta ^:foo/bar {:mvn/version "2.0.0"}
         meta/ignore ^:antq/exclude {:mvn/version "3.0.0"}
         meta/range-ignore1 ^{:antq/exclude "5.x"} {:mvn/version "4.0.0"}
-        meta/range-ignore2 ^{:antq/exclude ["6.x" "7.x"]} {:mvn/version "5.0.0"}}}
+        meta/range-ignore2 ^{:antq/exclude ["6.x" "7.x"]} {:mvn/version "5.0.0"}}
+ :pods {bb/version-pod {:version "1.2.3"}
+        bb/invalid-opt {:mvn/version "7.8.9"}
+        bb/path-pod {:path "foo/bar"}}}

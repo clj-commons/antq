@@ -1,4 +1,5 @@
 (ns ^:no-doc antq.upgrade.clojure
+  "Upgrade clojure :project types, which includes clojure deps.edn and babashka bb.edn"
   (:require
    [antq.constant :as const]
    [antq.upgrade :as upgrade]
@@ -20,9 +21,9 @@
   [loc]
   (if (in-namespaced-map? loc)
     (->> loc z/up z/leftmost z/up z/left z/sexpr
-         (contains? const/clojure-deps-keys))
+         (contains? const/babashka-deps-keys))
     (->> loc z/up z/left z/sexpr
-         (contains? const/clojure-deps-keys))))
+         (contains? const/babashka-deps-keys))))
 
 (defn- skip-meta
   [loc]
@@ -97,6 +98,13 @@
 
       :else
       loc)))
+
+(defmethod replace-versions :babashka-pod
+  [loc version-checked-dep]
+  (some-> loc
+          (z/find-value z/right :version)
+          (z/right)
+          (z/replace (:latest-version version-checked-dep))))
 
 (defn upgrade-dep
   [loc version-checked-dep]

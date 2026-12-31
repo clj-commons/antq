@@ -25,6 +25,7 @@
     (t/is (match?
            (m/nested-equals
             (->> [(bb-dep {:name "bb/core" :version "1.0.0"})
+                  (bb-dep {:name "bb/version-pod" :version "1.2.3" :type :babashka-pod})
                   (bb-dep {:name "with/meta" :version "2.0.0"})
                   (bb-dep {:name "meta/range-ignore1" :version "4.0.0" :exclude-versions ["5.x"]})
                   (bb-dep {:name "meta/range-ignore2" :version "5.0.0" :exclude-versions ["6.x" "7.x"]})]
