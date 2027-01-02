@@ -43,6 +43,9 @@
         ;; no version
         no-version {}}
 
+ ;; not a babashka bb.edn file, should always be skipped
+ :pods {bb/version-pod {:version "1.2.3"}}
+
  :aliases
  {:foo
   {:extra-deps {baz {:mvn/version "3.0.0"}}

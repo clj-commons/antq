@@ -4,7 +4,7 @@
   [:map [:url 'string?]])
 
 (def ?type
-  [:enum :git-sha :git-tag-and-sha :github-tag :java :circle-ci-orb])
+  [:enum :git-sha :git-tag-and-sha :github-tag :java :babashka-pod :circle-ci-orb])
 
 (def ?project
   [:enum :boot :clojure :clojure-tool :github-action :gradle :leiningen :pom :shadow-cljs :circle-ci])

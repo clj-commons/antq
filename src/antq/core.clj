@@ -51,6 +51,7 @@
    [antq.util.report :as u.report]
    [antq.util.ver :as u.ver]
    [antq.ver :as ver]
+   [antq.ver.babashka-pod]
    [antq.ver.circle-ci-orb]
    [antq.ver.git-sha]
    [antq.ver.git-tag-and-sha]

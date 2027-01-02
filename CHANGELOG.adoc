@@ -47,6 +47,8 @@ Artifacts in an s3 repository are no longer skipped, and a POM that is not cache
 (https://github.com/borkdude[@borkdude])
 * https://github.com/clj-commons/antq/pull/386[#386]: `antq` can now be installed and run as a https://github.com/babashka/bbin[bbin] script
 (https://github.com/borkdude[@borkdude])
+* https://github.com/clj-commons/antq/issues/292[#292]: Now detects and upgrades babashka `bb.edn` `:pods` dependencies
+(https://github.com/lread[@lread])
 * `antq` can now be run on Windows
 ** https://github.com/clj-commons/antq/issues/329[#329]: Windows: `.\foo\bar` now converts to, as intended, `foo\bar`
 (https://github.com/lread[@lread])
